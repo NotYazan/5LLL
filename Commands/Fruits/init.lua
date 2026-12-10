@@ -120,6 +120,10 @@ return function(ctx)
         return host
     end
 
+    local function stopWorker()
+        loopToken += 1
+    end
+
     local function sweepVisuals()
         local okTag, tagged = pcall(function()
             return CollectionService:GetTagged(TAG)
@@ -245,10 +249,6 @@ return function(ctx)
         if statusParagraph and type(statusParagraph.SetContent) == "function" then
             statusParagraph:SetContent(text)
         end
-    end
-
-    local function stopWorker()
-        loopToken += 1
     end
 
     local function startWorker(showMarkers)
