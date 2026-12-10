@@ -16,10 +16,19 @@ Store.MainVersion = MAIN_VERSION
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
 
 local function readFile(relativePath)
-    if readfile and isfile and isfile(relativePath) then
-        local ok, body = pcall(readfile, relativePath)
-        if ok and type(body) == "string" then
-            return body
+    local tries = {
+        relativePath,
+        "SH3DOW/" .. relativePath,
+        "workspace/SH3DOW/" .. relativePath,
+    }
+    if readfile and isfile then
+        for _, path in ipairs(tries) do
+            if isfile(path) then
+                local ok, body = pcall(readfile, path)
+                if ok and type(body) == "string" then
+                    return body
+                end
+            end
         end
     end
     local url = STABLE_BASE .. "/" .. relativePath:gsub(" ", "%%20")
