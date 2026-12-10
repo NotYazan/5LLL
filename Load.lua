@@ -1,6 +1,6 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "0a6a7fb" -- must equal git commit of THIS Load.lua on GitHub; tools/Set-Pin.ps1 on pin commit
+local PIN = "26673ce" -- must equal git commit of THIS Load.lua on GitHub; tools/Set-Pin.ps1 on pin commit
 
 --<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1
 local Release = {

@@ -8,7 +8,7 @@
 **One entry only:** `Load.lua` at a pinned git commit. Never save or share a shortened `Main.lua` script.
 
 ```lua
-local u = "https://raw.githubusercontent.com/NotYazan/5LLL/PIN/Load.lua?_=" .. os.time()
+local u = "https://raw.githubusercontent.com/NotYazan/5LLL/26673ce/Load.lua?_=" .. os.time()
 if type(getgenv) == "function" then getgenv().SH3DOW_BOOT_URL = u else _G.SH3DOW_BOOT_URL = u end
 print("[SH3DOW] You requested:", u)
 loadstring(game:HttpGet(u))()
