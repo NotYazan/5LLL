@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 39
+local FRUITS_VERSION = 40
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/e04cb32/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -43,6 +43,7 @@ return function(ctx)
     local storeEnabled = false
     local skipTitles = {}
     local skipObjects = {}
+    local storing = false
     local flyConn = nil
     local flyActiveRelease = nil
     local statusParagraph
@@ -272,7 +273,11 @@ return function(ctx)
             if holder then
                 for _, child in ipairs(holder:GetChildren()) do
                     if child:IsA("Tool") then
-                        if child:FindFirstChild("Fruit") or string.find(string.lower(child.Name), "fruit", 1, true) then
+                        if
+                            child:FindFirstChild("Fruit")
+                            or child.ToolTip == "Blox Fruit"
+                            or string.find(string.lower(child.Name), "fruit", 1, true)
+                        then
                             set[child] = true
                         end
                     end
@@ -389,6 +394,15 @@ return function(ctx)
         if not (frame and frame:IsA("GuiObject") and frame.Visible) then
             return false
         end
+        for _, object in ipairs(frame:GetDescendants()) do
+            local name = string.lower(object.Name)
+            if object:IsA("GuiButton") and (string.find(name, "exit", 1, true) or string.find(name, "close", 1, true)) then
+                if type(firesignal) == "function" then
+                    pcall(firesignal, object.MouseButton1Click)
+                end
+                break
+            end
+        end
         frame.Visible = false
         return true
     end
@@ -433,7 +447,38 @@ return function(ctx)
         if not tool or not tool:IsA("Tool") then
             return nil
         end
-        return canonFruitName(tool.Name) or canonFruitName(tool.ToolTip)
+        local name = canonFruitName(tool.Name) or canonFruitName(tool.ToolTip)
+        if name then
+            return name
+        end
+        if tool:FindFirstChild("Fruit") or tool.ToolTip == "Blox Fruit" then
+            if string.find(tool.Name, "-", 1, true) then
+                return canonFruitName(tool.Name)
+            end
+        end
+        return nil
+    end
+
+    local function fruitStoreCode(tool, name)
+        if type(tool.Name) == "string" and string.find(tool.Name, "-", 1, true) then
+            return tool.Name
+        end
+        if type(name) == "string" and name ~= "" then
+            return name .. "-" .. name
+        end
+        return nil
+    end
+
+    local function resolveStorePair(tool)
+        local name = fruitToolName(tool)
+        local code = fruitStoreCode(tool, name)
+        if code then
+            return name or canonFruitName(code) or code, code
+        end
+        if tool and tool:FindFirstChild("Fruit") and type(tool.Name) == "string" and tool.Name ~= "" then
+            return name or "Fruit", tool.Name
+        end
+        return nil, nil
     end
 
     local function holdingTool(tool)
@@ -461,11 +506,12 @@ return function(ctx)
         if not isFruitTool(tool) then
             return false, "not_tool"
         end
-        local name = fruitToolName(tool)
-        if not name then
+        local name, code = resolveStorePair(tool)
+        if not code then
+            fruitLog("store", "unknown tool=" .. tostring(tool and tool.Name))
             return false, "unknown"
         end
-        local code = string.find(tool.Name, "-", 1, true) and tool.Name or (name .. "-" .. name)
+        name = name or canonFruitName(code) or code
         if bagHasFruit(name, code) then
             skipTitles[name] = true
             fruitLog("store", "precheck owned name=" .. name)
@@ -491,7 +537,7 @@ return function(ctx)
         end
         local ok, value, gone = attempt()
         if not gone and tonumber(value) ~= 4 and not bagHasFruit(name, code) and holdingTool(tool) then
-            task.wait(0.5)
+            task.wait(0.8)
             ok, value, gone = attempt()
         end
         if ok and gone then
@@ -504,25 +550,35 @@ return function(ctx)
             fruitLog("store", "owned name=" .. name .. " res=" .. tostring(value))
             return false, "owned"
         end
-        fruitLog("store", "fail name=" .. name .. " res=" .. tostring(value))
+        fruitLog("store", "fail name=" .. name .. " code=" .. code .. " res=" .. tostring(value))
         return false, "failed"
     end
 
-    -- Hand / backpack tools are not on the map - store them without a world target.
-    local function storeAllHeldFruits()
-        if not storeEnabled then
+  -- Hand / backpack tools are not on the map - store them without a world target.
+    local function storeAllHeldFruits(force)
+        if not storeEnabled and force ~= true then
             return 0, 0, 0
         end
+        if storing then
+            return 0, 0, 0
+        end
+        storing = true
         local tools = {}
-        for tool in pairs(heldFruitTools()) do
-            if holdingTool(tool) then
-                tools[#tools + 1] = tool
+        for _, holder in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
+            if holder then
+                for _, tool in ipairs(holder:GetChildren()) do
+                    if isFruitTool(tool) then
+                        tools[#tools + 1] = tool
+                    end
+                end
             end
         end
         if #tools == 0 then
+            storing = false
             return 0, 0, 0
         end
-        fruitLog("store", "held sweep count=" .. #tools)
+        fruitLog("store", "held sweep count=" .. #tools .. " force=" .. tostring(force == true))
+        closeStoreDialog()
         local stored, owned, failed = 0, 0, 0
         for _, tool in ipairs(tools) do
             if not holdingTool(tool) then
@@ -541,6 +597,24 @@ return function(ctx)
             end
             task.wait(0.12)
         end
+        storing = false
+        return stored, owned, failed
+    end
+
+    local function storeHeldNow(force)
+        local stored, owned, failed = storeAllHeldFruits(force == true)
+        if stored > 0 then
+            toast("Store", "Stored " .. stored .. " fruit(s)", "Success")
+            pushFlyStatus("Store: x" .. stored)
+        elseif owned > 0 then
+            toast("Store", "Already in bag (" .. owned .. ")", "Info")
+            pushFlyStatus("Skip: in bag")
+        elseif failed > 0 then
+            toast("Store", "Could not store - check dialogue/CommF", "Warning")
+            pushFlyStatus("Store fail")
+        elseif force == true then
+            toast("Store", "No fruit in hand or backpack", "Info")
+        end
         return stored, owned, failed
     end
 
@@ -548,11 +622,27 @@ return function(ctx)
         releaseFlyHold()
         task.wait(0.25)
         if pickupWanted() and worldObject then
-            tryPickupFruit(worldObject)
+            local picked, pickResult = tryPickupFruit(worldObject)
+            if picked and pickResult and storeEnabled then
+                task.wait(0.2)
+                local stored, why = storeFruitTool(pickResult)
+                if stored then
+                    markSkipFruit(worldObject, fruitToolName(pickResult))
+                    toast("Store", "Stored " .. tostring(fruitToolName(pickResult) or pickResult.Name), "Success")
+                    pushFlyStatus("Store: ok")
+                    return true
+                end
+                if why == "owned" then
+                    markSkipFruit(worldObject, fruitToolName(pickResult))
+                    toast("Store", "Already in bag", "Info")
+                    return true
+                end
+            end
         else
             task.wait(0.1)
         end
         if storeEnabled then
+            task.wait(0.15)
             local stored, owned, failed = storeAllHeldFruits()
             fruitLog(
                 "store",
@@ -2073,7 +2163,29 @@ return function(ctx)
                 toast("Store", "Pickup enabled (needed to store)", "Info")
             end
             toast("Store", storeEnabled and "Auto store on" or "Auto store off", storeEnabled and "Success" or "Info")
+            if storeEnabled then
+                task.defer(function()
+                    storeHeldNow(true)
+                end)
+            end
             writePrefs()
+        end,
+    })
+
+    main:Button({
+        Title = "Store now",
+        Icon = "package",
+        Style = "Primary",
+        Callback = function()
+            if not storeEnabled then
+                storeEnabled = true
+                if not collectEnabled then
+                    collectEnabled = true
+                end
+                writePrefs()
+                toast("Store", "Auto store enabled", "Info")
+            end
+            storeHeldNow(true)
         end,
     })
 
