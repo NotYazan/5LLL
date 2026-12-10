@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 6
+local FRUITS_VERSION = 7
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -294,6 +294,12 @@ return function(ctx)
         return ground
     end
 
+    local function setStatus(text)
+        if statusParagraph and type(statusParagraph.SetContent) == "function" then
+            statusParagraph:SetContent(text)
+        end
+    end
+
     local function rootPart()
         local char = LocalPlayer.Character
         return char and char:FindFirstChild("HumanoidRootPart")
@@ -351,32 +357,28 @@ return function(ctx)
                     if not targetPart then
                         setStatus("Fly: no fruit found on map.")
                         task.wait(1)
-                        continue
+                    else
+                        local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
+                        setStatus("Flying to: " .. name)
                     end
-                    local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
-                    setStatus("Flying to: " .. name)
                 end
-                if not targetPart.Parent then
+                if targetPart and targetPart.Parent then
+                    local goal = targetPart.Position + Vector3.new(0, 2.5, 0)
+                    if flyStepToward(goal) then
+                        toast("Fly", "Arrived at fruit", "Success")
+                        task.wait(0.8)
+                        targetObject = nil
+                        targetPart = nil
+                    end
+                    task.wait(FLY_STEP_WAIT)
+                else
                     targetObject = nil
+                    targetPart = nil
                     task.wait(0.2)
-                    continue
                 end
-                local goal = targetPart.Position + Vector3.new(0, 2.5, 0)
-                if flyStepToward(goal) then
-                    toast("Fly", "Arrived at fruit", "Success")
-                    task.wait(0.8)
-                    targetObject = nil
-                end
-                task.wait(FLY_STEP_WAIT)
             end
             setFlyNoclip(false)
         end)
-    end
-
-    local function setStatus(text)
-        if statusParagraph and type(statusParagraph.SetContent) == "function" then
-            statusParagraph:SetContent(text)
-        end
     end
 
     local function httpGet(url)
