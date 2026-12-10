@@ -113,12 +113,19 @@ return function(ctx, readFile)
         local rel = commandPath(folderName)
         local src = fetch(rel)
         if folderName == "Fruits" then
-            local ver = moduleVersion(src, "FRUITS_VERSION")
             local need = tonumber(Store.MinFruitsVersion) or 23
+            local ver = moduleVersion(src, "FRUITS_VERSION")
+            if not ver or ver < need then
+                if type(Store.RefetchBust) == "function" then
+                    Store.RefetchBust()
+                    src = fetch(rel)
+                    ver = moduleVersion(src, "FRUITS_VERSION")
+                end
+            end
             if not ver or ver < need then
                 error(
                     string.format(
-                        "stale Fruits v%s (need >= %s) — executor HttpGet cache; use pinned loader in README (release %s)",
+                        "stale Fruits v%s (need >= %s). Copy Load.lua from GitHub (SH3DOW_LOADER_SHA + commit %s).",
                         tostring(ver),
                         tostring(need),
                         tostring(Store.ReleaseSha or "?")

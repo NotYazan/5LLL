@@ -1,10 +1,6 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 43
--- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
-local RELEASE_SHA = "1e9f1ed"
-local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
-local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
-local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
+local MAIN_VERSION = 44
+local EMBEDDED_RELEASE_SHA = "1e9f1ed"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -17,6 +13,12 @@ local Env = if type(getgenv) == "function" then getgenv() else _G
 local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
+
+local loaderSha = Env.SH3DOW_LOADER_SHA
+local RELEASE_SHA = if type(loaderSha) == "string" and loaderSha:match("^[%w]+$") then loaderSha else EMBEDDED_RELEASE_SHA
+local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
+local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
+local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 Store.MainVersion = MAIN_VERSION
 Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
@@ -34,9 +36,11 @@ local _S = _E.SH3DOW
 if type(_S) == "table" and _S.BuildId == "%s" and type(_S.Library) == "table" then
     return
 end
+_E.SH3DOW_LOADER_SHA = "%s"
 loadstring(game:HttpGet("%s?_=" .. os.time()))()
 ]],
         BUILD_ID,
+        RELEASE_SHA,
         url
     )
 end
@@ -76,7 +80,15 @@ Store.BuildId = BUILD_ID
 Store.CommandsBooted = false
 Store.Commands = {}
 
+if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
+    warn(
+        "[SH3DOW] Use Load.lua (sets SH3DOW_LOADER_SHA). Short loaders mix cached Main with old modules."
+    )
+end
+
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
+
+Store.HttpBust = tostring(os.time()) .. "_" .. tostring(math.random(1, 999999))
 
 local function httpGet(url)
     local ok, body = pcall(function()
@@ -109,7 +121,13 @@ local function readFile(relativePath)
         .. tostring(os.time())
         .. "_"
         .. tostring(math.random(1, 999999))
+        .. "&b="
+        .. tostring(Store.HttpBust or "0")
     return httpGet(url)
+end
+
+Store.RefetchBust = function()
+    Store.HttpBust = tostring(os.time()) .. "_" .. tostring(math.random(1, 999999))
 end
 
 local function copy(text)
