@@ -1,4 +1,4 @@
--- Source copy for editing — runtime fly is inlined in init.lua (one HttpGet).
+-- Source copy for editing - runtime fly is inlined in init.lua (one HttpGet).
 return function()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")

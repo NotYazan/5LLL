@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 36
+local FRUITS_VERSION = 37
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/4312a0a/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -135,7 +135,7 @@ return function(ctx)
             return
         end
         if #logLines == 0 then
-            logParagraph:SetContent("")
+            logParagraph:SetContent("-")
             return
         end
         local tail = {}
@@ -507,7 +507,7 @@ return function(ctx)
         return false, "failed"
     end
 
-    -- Hand / backpack tools are not on the map  store them without a world target.
+    -- Hand / backpack tools are not on the map - store them without a world target.
     local function storeAllHeldFruits()
         if not storeEnabled then
             return 0, 0, 0
@@ -566,7 +566,7 @@ return function(ctx)
                 return true
             end
             if owned > 0 then
-                toast("Store", "Already stocked  next fruit", "Info")
+                toast("Store", "Already stocked - next fruit", "Info")
                 pushFlyStatus("Skip: in bag")
                 return true
             end
@@ -1039,16 +1039,16 @@ return function(ctx)
         return string.format("%d/%d", emptyStreak, EMPTY_SCANS_BEFORE_HOP)
     end
 
-    -- Three lines always  stops OasisUI Paragraph auto-height jumping.
+    -- Three lines always - stops OasisUI Paragraph auto-height jumping.
     local function setStatus3(line1, line2, line3)
-        local body = string.format("%s\n%s\n%s", line1 or "", line2 or "", line3 or "")
+        local body = string.format("%s\n%s\n%s", line1 or "-", line2 or "-", line3 or "-")
         setStatus(body)
     end
 
     local function formatScanStatus(count, secondsLeft)
         if flyEnabled and type(flyStatusText) == "string" and flyStatusText ~= "" then
             return string.format(
-                "%s\nMap: %d · %ds\nHop: %s",
+                "%s\nMap: %d | %ds\nHop: %s",
                 flyStatusText,
                 count,
                 math.max(0, secondsLeft),
@@ -1491,7 +1491,7 @@ return function(ctx)
         local name = object.Name == "Fruit" and "Fruit" or object.Name
         local short = string.sub(name, 1, 14)
         if #name > 14 then
-            short ..= ""
+            short ..= "..."
         end
         return short
     end
@@ -1529,7 +1529,7 @@ return function(ctx)
                         fruitLog("fly", "no target")
                         task.wait(0.5)
                     else
-                        pushFlyStatus("Fly: » " .. shortFruitName(targetObject))
+                        pushFlyStatus("Fly: -> " .. shortFruitName(targetObject))
                         fruitLog(
                             "fly",
                             "target=" .. targetObject.Name .. " part=" .. (targetPart and targetPart.Name or "?")
@@ -1538,7 +1538,7 @@ return function(ctx)
                 elseif targetPart and targetPart.Parent then
                     local part = targetPart
                     local label = targetObject.Name or "fruit"
-                    pushFlyStatus("Fly: go » " .. shortFruitName(targetObject))
+                    pushFlyStatus("Fly: go -> " .. shortFruitName(targetObject))
                     local keepGoing = function()
                         return token == flyToken and flyEnabled and part.Parent ~= nil
                     end
@@ -1819,19 +1819,19 @@ return function(ctx)
         hopping = true
         stopFly()
         fruitLog("hop", "start manual=" .. tostring(manual))
-        setStatus3("Hop", "Finding server", "")
+        setStatus3("Hop", "Finding server", "...")
         lastHopAt = os.clock()
 
         task.spawn(function()
             local queued = queueBootstrapAfterTeleport()
             if not queued then
-                toast("Hop", "queue_on_teleport missing  script may not reload", "Warning")
+                toast("Hop", "queue_on_teleport missing - script may not reload", "Warning")
                 fruitLog("hop", "queue_on_teleport missing")
             end
 
             local fromJob = game.JobId
             local jobId = pickServerJobId()
-            toast("Hop", "Joining another server", "Info")
+            toast("Hop", "Joining another server...", "Info")
             local ok, mode = runHopAttempts(manual, jobId)
             if not ok and not jobId and ReplicatedStorage:FindFirstChild("__ServerBrowser") then
                 ok, mode = runHopAttempts(manual, nil)
@@ -1916,7 +1916,7 @@ return function(ctx)
 
                 if scanEnabled and hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
                     fruitLog("hop", "auto empty streak=" .. emptyStreak)
-                    setStatus3("Hop", "Map empty", "Joining")
+                    setStatus3("Hop", "Map empty", "Joining...")
                     hopToServer(false)
                 end
 
@@ -1935,7 +1935,7 @@ return function(ctx)
         error("[SH3DOW] Fruits fly MoveTo failed to load")
     end
 
-    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " · ok")
+    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " | ok")
 
     local tab = Window:Tab({ Title = "Fruits", Icon = "map-pin" })
     local main = tab:Section({ Title = "Scan", Side = "Left" })
@@ -1943,7 +1943,7 @@ return function(ctx)
 
     statusParagraph = main:Paragraph({
         Title = "Status",
-        Content = "Map: \nNext: \nHop: ",
+        Content = "Map: -\nNext: -\nHop: -",
         Icon = "radar",
     })
 
@@ -2114,7 +2114,7 @@ return function(ctx)
                 end
             end
             if body == "" then
-                toast("Log", "No lines yet  enable Event log first", "Warning")
+                toast("Log", "No lines yet - enable Event log first", "Warning")
                 return
             end
             local copied = ctx.copy and ctx.copy(body)
@@ -2163,7 +2163,7 @@ return function(ctx)
                 if not scanEnabled then
                     stopWorker()
                     hopping = false
-                    setStatus3("Hop off", hopStatusWord(), "")
+                    setStatus3("Hop off", hopStatusWord(), "-")
                 else
                     ensureWorker()
                 end

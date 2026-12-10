@@ -1,4 +1,4 @@
--- Home command — links only. No imports from other Commands folders.
+-- Home command - links only. No imports from other Commands folders.
 return function(ctx)
     local Window = ctx.Window
     local copy = ctx.copy

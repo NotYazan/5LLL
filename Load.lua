@@ -11,10 +11,10 @@ env.SH3DOW = store
 env.SH3DOW_LOADER_SHA = _sha
 
 if store._BootInProgress == true then
-    return warn("[SH3DOW] Main is already loading — wait")
+    return warn("[SH3DOW] Main is already loading - wait")
 end
 if store.BuildId == _buildId and store.CommandsBooted == true and type(store.Library) == "table" then
-    return warn("[SH3DOW] Already loaded v" .. _mainVer .. " — press Insert (rejoin to reload)")
+    return warn("[SH3DOW] Already loaded v" .. _mainVer .. " - press Insert (rejoin to reload)")
 end
 if type(store.BuildId) == "string" and store.BuildId ~= "" and store.BuildId ~= _buildId then
     env.SH3DOW_FORCE_RELOAD = true

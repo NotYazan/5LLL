@@ -1,4 +1,4 @@
--- Loads commands by folder name only — see Commands/defs.lua
+-- Loads commands by folder name only - see Commands/defs.lua
 return function(ctx, readFile)
     local Store = ctx.Store
     Store.Commands = Store.Commands or {}

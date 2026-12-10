@@ -24,7 +24,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 36
+Store.MinFruitsVersion = 37
 local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then
@@ -42,7 +42,7 @@ if forceReload then
 end
 
 if Store._BootInProgress == true then
-    warn("[SH3DOW] Main bootstrap already running — ignored extra execute")
+    warn("[SH3DOW] Main bootstrap already running - ignored extra execute")
     return Store.Library
 end
 
@@ -115,9 +115,9 @@ if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.Command
     warn(
         "[SH3DOW] Already loaded v"
             .. MAIN_VERSION
-            .. " · "
+            .. " | "
             .. RELEASE_SHA
-            .. " — skipped duplicate (rejoin to cold load, or set SH3DOW_FORCE_RELOAD = true)"
+            .. " - skipped duplicate (rejoin to cold load, or set SH3DOW_FORCE_RELOAD = true)"
     )
     return Store.Library
 end
@@ -138,7 +138,7 @@ if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
 end
 
 print(string.rep("-", 48))
-print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
+print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " | release " .. RELEASE_SHA)
 print(string.rep("-", 48))
 
 Store.HttpBust = tostring(os.time()) .. "_" .. tostring(math.random(1, 999999))

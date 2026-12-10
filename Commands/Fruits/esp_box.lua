@@ -1,4 +1,4 @@
--- Oasis-style fruit ESP card (no fruit images — empty icon slot).
+-- Oasis-style fruit ESP card (no fruit images - empty icon slot).
 return function()
     local HOST_NAME = "5LLL-fruit-esp"
 
