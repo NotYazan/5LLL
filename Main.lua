@@ -1,5 +1,5 @@
 -- SH3DOW Main.lua version (printed in console when loaded)
-local MAIN_VERSION = 9
+local MAIN_VERSION = 10
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -85,7 +85,7 @@ local function layoutBottomSidebar(win)
         local holder = Util.New("Frame", {
             Name = "SH3DOW_SidebarDivider",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 10),
+            Size = UDim2.new(1, 0, 0, 14),
             LayoutOrder = 2,
             Parent = bottom,
         })
@@ -97,7 +97,24 @@ local function layoutBottomSidebar(win)
         })
     end
 
-    if win._layoutSidebar then
+    if not bottom:FindFirstChild("SH3DOW_BottomPad") then
+        Util.New("Frame", {
+            Name = "SH3DOW_BottomPad",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 6),
+            LayoutOrder = 4,
+            Parent = bottom,
+        })
+    end
+
+    -- Profile + divider + Settings needs more than OasisUI's default 94px.
+    local bottomHeight = 112
+    if win.UserCard and win.Interface.ShowUser ~= false then
+        bottom.Size = UDim2.new(1, 0, 0, bottomHeight)
+        if win.TabList then
+            win.TabList.Size = UDim2.new(1, 0, 1, -bottomHeight)
+        end
+    elseif win._layoutSidebar then
         win:_layoutSidebar()
     end
 end
