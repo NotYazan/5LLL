@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 34
+local MAIN_VERSION = 35
 -- refs/heads/main on raw GitHub can lag; tag `live` is updated on each release.
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"

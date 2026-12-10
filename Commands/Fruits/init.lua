@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 15
+local FRUITS_VERSION = 16
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -19,18 +19,17 @@ return function(ctx)
     local ESP_FOLDER = "5LLL-FruitsEsp"
     local TAG = "5LLLFruitEspMark"
 
-    local FLY_SPEED = 90
-    local FLY_STEP_WAIT = 0.22
-    local FLY_MAX_STEP = 10
-    local FLY_FIND_EVERY = 2.5
-    local FLY_ARRIVE = 6
-    local FLY_PAUSE_EVERY = 12
-    local FLY_PAUSE_SEC = 0.55
+    local FLY_SPEED = 165
+    local FLY_STEP_WAIT = 0.1
+    local FLY_MAX_STEP = 22
+    local FLY_FIND_EVERY = 1.2
+    local FLY_ARRIVE = 7
+    local FLY_STUCK_STEPS = 25
 
     local loopToken = 0
     local flyToken = 0
     local flyEnabled = false
-    local flyMoveSteps = 0
+    local flyConn = nil
     local statusParagraph
     local lastCount = -1
     local scanEnabled = false
@@ -322,80 +321,172 @@ return function(ctx)
         for _, part in ipairs(char:GetDescendants()) do
             if part:IsA("BasePart") then
                 part.CanCollide = not on
+                if on then
+                    part.AssemblyLinearVelocity = Vector3.zero
+                    part.AssemblyAngularVelocity = Vector3.zero
+                end
             end
         end
     end
 
+    local function setFlyPhysics(on)
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.PlatformStand = on == true
+            if on then
+                hum:ChangeState(Enum.HumanoidStateType.Physics)
+            end
+        end
+        setFlyNoclip(on)
+    end
+
+    local function disconnectFlyConn()
+        if flyConn then
+            pcall(function()
+                flyConn:Disconnect()
+            end)
+            flyConn = nil
+        end
+    end
+
+    local function findNearestFruitFast()
+        local hrp = rootPart()
+        if not hrp then
+            return nil
+        end
+        local stashes = stashList()
+        local nearest
+        local nearestDist = math.huge
+
+        local function consider(object)
+            if not looksLikeFruit(object) or not onGround(object, stashes) then
+                return
+            end
+            local part = fruitPart(object)
+            if not part then
+                return
+            end
+            local dist = (hrp.Position - part.Position).Magnitude
+            if dist < nearestDist then
+                nearestDist = dist
+                nearest = object
+            end
+        end
+
+        for _, child in ipairs(workspace:GetChildren()) do
+            consider(child)
+            for _, sub in ipairs(child:GetChildren()) do
+                if sub:IsA("Model") or sub:IsA("Tool") then
+                    consider(sub)
+                end
+            end
+        end
+
+        if not nearest then
+            return findNearestFruit()
+        end
+        return nearest, nearestDist
+    end
+
     local function stopFly()
         flyToken += 1
-        setFlyNoclip(false)
+        disconnectFlyConn()
+        setFlyPhysics(false)
     end
 
     local function flyStepToward(worldPos)
         local hrp = rootPart()
         local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if not hrp or not hum then
-            return false
+            return false, 0
         end
+        setFlyNoclip(true)
         local delta = worldPos - hrp.Position
         local dist = delta.Magnitude
-        if dist <= FLY_ARRIVE then
-            return true
-        end
-        if dist < 0.05 then
-            return true
+        if dist <= FLY_ARRIVE or dist < 0.05 then
+            return true, dist
         end
         local move = math.min(dist, FLY_MAX_STEP, FLY_SPEED * FLY_STEP_WAIT)
         local look = delta.Unit
-        hrp.CFrame = CFrame.new(hrp.Position + look * move, hrp.Position + look * move + look)
+        local nextPos = hrp.Position + look * move
+        hrp.CFrame = CFrame.new(nextPos, nextPos + look)
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
-        return false
+        return false, dist
     end
 
     startFlyWorker = function()
         stopFly()
         local token = flyToken
+        local char = LocalPlayer.Character
+        if char then
+            flyConn = char.DescendantAdded:Connect(function(inst)
+                if flyEnabled and token == flyToken and inst:IsA("BasePart") then
+                    inst.CanCollide = false
+                end
+            end)
+        end
         task.spawn(function()
-            setFlyNoclip(true)
-            flyMoveSteps = 0
+            setFlyPhysics(true)
             local targetObject
             local targetPart
             local nextFind = 0
+            local stuckSteps = 0
+            local lastPos
             while token == flyToken and flyEnabled do
+                local hrp = rootPart()
+                if not hrp then
+                    task.wait(0.3)
+                else
+
                 if os.clock() >= nextFind or not targetObject or not targetObject.Parent then
-                    targetObject, _ = findNearestFruit()
+                    targetObject, _ = findNearestFruitFast()
                     targetPart = targetObject and fruitPart(targetObject) or nil
                     nextFind = os.clock() + FLY_FIND_EVERY
+                    stuckSteps = 0
+                    lastPos = hrp.Position
                     if not targetPart then
-                        setStatus("Fly: no fruit found on map.")
-                        task.wait(1)
+                        setStatus("Fly: no fruit on map — retrying…")
+                        task.wait(0.5)
                     else
                         local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
                         setStatus("Flying to: " .. name)
                     end
                 end
+
                 if targetPart and targetPart.Parent then
-                    local goal = targetPart.Position + Vector3.new(0, 2.5, 0)
-                    if flyStepToward(goal) then
+                    local goal = targetPart.Position + Vector3.new(0, 3, 0)
+                    local arrived, dist = flyStepToward(goal)
+                    if arrived then
                         toast("Fly", "Arrived at fruit", "Success")
-                        task.wait(0.8)
                         targetObject = nil
                         targetPart = nil
+                        task.wait(0.4)
                     else
-                        flyMoveSteps += 1
-                        if flyMoveSteps % FLY_PAUSE_EVERY == 0 then
-                            task.wait(FLY_PAUSE_SEC)
+                        if lastPos and (hrp.Position - lastPos).Magnitude < 0.35 then
+                            stuckSteps += 1
+                            if stuckSteps >= FLY_STUCK_STEPS then
+                                targetObject = nil
+                                targetPart = nil
+                                stuckSteps = 0
+                                setStatus("Fly: retargeting (stuck)…")
+                            end
+                        else
+                            stuckSteps = 0
                         end
+                        lastPos = hrp.Position
                     end
                     task.wait(FLY_STEP_WAIT)
                 else
                     targetObject = nil
                     targetPart = nil
-                    task.wait(0.2)
+                    task.wait(0.15)
+                end
                 end
             end
-            setFlyNoclip(false)
+            disconnectFlyConn()
+            setFlyPhysics(false)
         end)
     end
 
@@ -783,7 +874,7 @@ return function(ctx)
 
     main:Toggle({
         Title = "Fly to fruit",
-        Content = "Slow fly to nearest fruit (lower speed = less CChain kicks).",
+        Content = "Noclip fly to nearest fruit (through walls). Retargets if stuck.",
         Default = false,
         Callback = function(on)
             flyEnabled = on
