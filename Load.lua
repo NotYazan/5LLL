@@ -1,5 +1,5 @@
 -- One loader per session. Do not also run short saved scripts (they stack Main).
-local _sha = "4955756"
+local _sha = "1061f27"
 local _mainVer = 58
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
