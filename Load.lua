@@ -1,5 +1,5 @@
 -- Compatible loader (no Luau "if" expressions) for weak executors.
-local _sha = "1eb6a29"
+local _sha = "7a1e26e"
 local env = _G
 if type(getgenv) == "function" then
     env = getgenv()
