@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/main/Main.lua"))()

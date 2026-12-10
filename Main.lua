@@ -1,8 +1,7 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 23
--- Permanent loader uses @main (see Load.lua). Child files load from the same ref.
-local CDN_REF = "main"
-local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@" .. CDN_REF
+local MAIN_VERSION = 24
+-- Permanent loader + modules: GitHub main (jsDelivr @main can stay stale).
+local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/main"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -43,7 +42,7 @@ local function readFile(relativePath)
         end
     end
 
-    local url = STABLE_BASE .. "/" .. relativePath:gsub(" ", "%%20")
+    local url = REPO_RAW .. "/" .. relativePath:gsub(" ", "%%20")
     local body = game:HttpGet(url)
     Store.FileCache[relativePath] = body
     return body

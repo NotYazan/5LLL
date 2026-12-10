@@ -3,13 +3,13 @@
 - **Discord:** [discord.gg/005](https://discord.gg/005)
 - **Website:** [sh3dow.store](https://sh3dow.store/)
 
-## Load (one link — always latest on `main`)
+## Load (fixed URL — always latest `main`)
 
 ```lua
-loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/main/Main.lua"))()
 ```
 
-Same line is in `Load.lua`. Do **not** use `@stable` (jsDelivr can keep an old copy). You do **not** need to change this URL when we update the repo.
+Same line is in `Load.lua`. **Never change this URL.** Pushing to `main` updates what it loads.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
 
