@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 19
+local FRUITS_VERSION = 20
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/f43c101/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -39,6 +39,54 @@ return function(ctx)
     local hopping = false
     local lastHopAt = 0
     local watchedJobId = game.JobId
+    local PREFS_PATH = "SH3DOW/fruits_prefs.json"
+
+    local function readPrefs()
+        local out = { scan = false, markers = false, fly = false, hopEmpty = false }
+        if type(Store.FruitsPrefs) == "table" then
+            for key, default in pairs(out) do
+                if Store.FruitsPrefs[key] ~= nil then
+                    out[key] = Store.FruitsPrefs[key] == true
+                end
+            end
+        end
+        if type(readfile) == "function" and type(isfile) == "function" and isfile(PREFS_PATH) then
+            local ok, raw = pcall(readfile, PREFS_PATH)
+            if ok and type(raw) == "string" and raw ~= "" then
+                local okJson, data = pcall(HttpService.JSONDecode, HttpService, raw)
+                if okJson and type(data) == "table" then
+                    for key in pairs(out) do
+                        if data[key] ~= nil then
+                            out[key] = data[key] == true
+                        end
+                    end
+                end
+            end
+        end
+        Store.FruitsPrefs = out
+        return out
+    end
+
+    local function writePrefs()
+        Store.FruitsPrefs = {
+            scan = scanEnabled,
+            markers = markersOn,
+            fly = flyEnabled,
+            hopEmpty = hopWhenEmpty,
+        }
+        if type(writefile) == "function" then
+            if type(makefolder) == "function" then
+                pcall(makefolder, "SH3DOW")
+            end
+            pcall(writefile, PREFS_PATH, HttpService:JSONEncode(Store.FruitsPrefs))
+        end
+    end
+
+    local prefs = readPrefs()
+    scanEnabled = prefs.scan
+    markersOn = prefs.markers
+    flyEnabled = prefs.fly
+    hopWhenEmpty = prefs.hopEmpty
 
     -- Declared up front so OasisUI callbacks never hit nil (Luau forward-reference rule).
     local stopFly
@@ -844,8 +892,9 @@ return function(ctx)
 
     main:Toggle({
         Title = "Fruit scan",
+        Flag = "sh3dow_fruits_scan",
         Content = "Counts dropped fruits every " .. SCAN_SECONDS .. "s. Clears old markers each pass.",
-        Default = false,
+        Default = scanEnabled,
         Callback = function(on)
             scanEnabled = on
             if on then
@@ -868,25 +917,29 @@ return function(ctx)
                 end
             end
             ensureWorker()
+            writePrefs()
         end,
     })
 
     main:Toggle({
         Title = "Show markers",
+        Flag = "sh3dow_fruits_markers",
         Content = "Light labels on fruits (cleared every scan).",
-        Default = false,
+        Default = markersOn,
         Callback = function(on)
             markersOn = on
             if not on then
                 clearMarkersOnly()
             end
+            writePrefs()
         end,
     })
 
     main:Toggle({
         Title = "Fly to fruit",
+        Flag = "sh3dow_fruits_fly",
         Content = "Noclip fly to nearest fruit (through walls). Retargets if stuck.",
-        Default = false,
+        Default = flyEnabled,
         Callback = function(on)
             flyEnabled = on
             if on then
@@ -896,6 +949,7 @@ return function(ctx)
                 stopFly()
                 toast("Fly", "Stopped", "Info")
             end
+            writePrefs()
         end,
     })
 
@@ -928,12 +982,13 @@ return function(ctx)
 
     server:Toggle({
         Title = "Hop if empty",
+        Flag = "sh3dow_fruits_hop_empty",
         Content = "After "
             .. EMPTY_SCANS_BEFORE_HOP
             .. " checks with 0 fruits (~"
             .. (EMPTY_SCANS_BEFORE_HOP * SCAN_SECONDS)
             .. "s), joins another server.",
-        Default = false,
+        Default = hopWhenEmpty,
         Callback = function(on)
             hopWhenEmpty = on == true
             emptyStreak = 0
@@ -952,6 +1007,19 @@ return function(ctx)
                     ensureWorker()
                 end
             end
+            writePrefs()
         end,
     })
+
+    task.defer(function()
+        if scanEnabled or hopWhenEmpty then
+            ensureWorker()
+        end
+        if flyEnabled then
+            startFlyWorker()
+        end
+        if scanEnabled or hopWhenEmpty or flyEnabled or markersOn then
+            setStatus("Restored your last Fruits settings.")
+        end
+    end)
 end

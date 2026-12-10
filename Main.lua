@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 39
+local MAIN_VERSION = 40
 -- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
 local RELEASE_SHA = "f43c101"
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
@@ -21,7 +21,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 19
+Store.MinFruitsVersion = 20
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
 
@@ -168,6 +168,8 @@ local Window = Library:CreateWindow({
     Settings = true,
     Search = false,
     CloseAction = "Hide",
+    AutoSave = true,
+    DefaultConfig = "main",
     SidebarWidth = 196,
     Size = UDim2.fromOffset(720, 480),
     MinSize = Vector2.new(560, 380),
