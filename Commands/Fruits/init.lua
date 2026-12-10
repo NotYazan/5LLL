@@ -2,12 +2,17 @@
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
+    local Store = ctx.Store
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local CollectionService = game:GetService("CollectionService")
+    local HttpService = game:GetService("HttpService")
+    local TeleportService = game:GetService("TeleportService")
     local LocalPlayer = Players.LocalPlayer
 
     local SCAN_SECONDS = 20
+    local HOP_COOLDOWN = 35
+    local EMPTY_SCANS_BEFORE_HOP = 2
     local YIELD_EVERY = 600
     local ESP_FOLDER = "SH3DOW-FruitsCmd"
     local TAG = "SH3DOWFruitCmdSpot"
@@ -15,6 +20,12 @@ return function(ctx)
     local loopToken = 0
     local statusParagraph
     local lastCount = -1
+    local markersOn = false
+    local hopWhenEmpty = false
+    local emptyStreak = 0
+    local hopping = false
+    local lastHopAt = 0
+    local watchedJobId = game.JobId
 
     local function stashRoots()
         local roots = { workspace }
@@ -251,22 +262,148 @@ return function(ctx)
         end
     end
 
-    local function startWorker(showMarkers)
+    local function genv()
+        return type(getgenv) == "function" and getgenv() or _G
+    end
+
+    local function pickServerJobId()
+        local urls = {
+            string.format(
+                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100",
+                game.PlaceId
+            ),
+            string.format(
+                "https://games.roproxy.com/v1/games/%d/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100",
+                game.PlaceId
+            ),
+        }
+        for _, url in ipairs(urls) do
+            local okBody, body = pcall(game.HttpGet, game, url)
+            if okBody and type(body) == "string" and body ~= "" then
+                local okJson, data = pcall(HttpService.JSONDecode, HttpService, body)
+                if okJson and type(data) == "table" and type(data.data) == "table" then
+                    local choices = {}
+                    for _, server in ipairs(data.data) do
+                        local playing = tonumber(server.playing)
+                        local maxPlayers = tonumber(server.maxPlayers)
+                        if type(server.id) == "string"
+                            and server.id ~= game.JobId
+                            and playing
+                            and maxPlayers
+                            and playing < maxPlayers
+                        then
+                            table.insert(choices, server.id)
+                        end
+                    end
+                    if #choices > 0 then
+                        return choices[math.random(1, math.min(#choices, 12))]
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    local function queueLoaderAfterTeleport()
+        if type(queue_on_teleport) ~= "function" then
+            return
+        end
+        local url = (type(Store) == "table" and Store.LoaderUrl) or "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"
+        local chunk = string.format('loadstring(game:HttpGet("%s"))()', url)
+        pcall(queue_on_teleport, chunk)
+    end
+
+    local function tryServerHop()
+        if hopping then
+            return false
+        end
+        if os.clock() - lastHopAt < HOP_COOLDOWN then
+            return false
+        end
+
+        hopping = true
+        local env = genv()
+        local prep = env.SH3DOWHubPrepareServerHop or env.SH3DOWHubAutoSetupHop
+        if type(prep) == "function" then
+            pcall(prep)
+        end
+        queueLoaderAfterTeleport()
+
+        local external = env.SH3DOWServerHop
+        if type(external) == "function" then
+            local ok = external("No fruit on this server", "fruit") == true
+            if ok then
+                lastHopAt = os.clock()
+            else
+                hopping = false
+            end
+            return ok
+        end
+
+        local jobId = pickServerJobId()
+        local fromJob = game.JobId
+        local teleported = false
+        if jobId then
+            local ok = pcall(TeleportService.TeleportToPlaceInstance, TeleportService, game.PlaceId, jobId, LocalPlayer)
+            teleported = ok == true
+        end
+        if not teleported then
+            pcall(TeleportService.Teleport, TeleportService, game.PlaceId, LocalPlayer)
+        end
+
+        task.delay(12, function()
+            if game.JobId == fromJob then
+                hopping = false
+            end
+        end)
+
+        lastHopAt = os.clock()
+        toast("Server hop", "Joining another server…", "Info")
+        return true
+    end
+
+    local function startWorker()
         stopWorker()
         local token = loopToken
         task.spawn(function()
             while token == loopToken do
-                local count = scanOnce(showMarkers)
+                if game.JobId ~= watchedJobId then
+                    watchedJobId = game.JobId
+                    emptyStreak = 0
+                    hopping = false
+                end
+
+                local count = scanOnce(markersOn)
+                if count > 0 then
+                    emptyStreak = 0
+                elseif hopWhenEmpty then
+                    emptyStreak += 1
+                end
+
                 local msg = string.format(
                     "Fruits on map: %d\nNext scan in %ds",
                     count,
                     SCAN_SECONDS
                 )
+                if hopWhenEmpty then
+                    msg ..= string.format(
+                        "\nHop when empty: %d/%d empty scans",
+                        emptyStreak,
+                        EMPTY_SCANS_BEFORE_HOP
+                    )
+                end
                 setStatus(msg)
+
                 if count ~= lastCount then
                     lastCount = count
                     toast("Fruit scan", count .. " on the map", "Info")
                 end
+
+                if hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
+                    setStatus("No fruits — changing server…")
+                    tryServerHop()
+                end
+
                 for _ = 1, SCAN_SECONDS do
                     if token ~= loopToken then
                         return
@@ -286,8 +423,6 @@ return function(ctx)
         Icon = "radar",
     })
 
-    local markersOn = false
-
     main:Toggle({
         Title = "Fruit scan",
         Content = "Counts dropped fruits every " .. SCAN_SECONDS .. "s. Clears old markers each pass.",
@@ -295,13 +430,31 @@ return function(ctx)
         Callback = function(on)
             if on then
                 lastCount = -1
+                emptyStreak = 0
+                watchedJobId = game.JobId
                 toast("Fruits", "Scan started", "Success")
-                startWorker(markersOn)
+                startWorker()
             else
                 sweepAll()
                 lastCount = -1
+                emptyStreak = 0
+                hopping = false
                 setStatus("Off — markers and scan cache cleared.")
                 toast("Fruits", "Stopped and cleared", "Info")
+            end
+        end,
+    })
+
+    main:Toggle({
+        Title = "Hop if empty",
+        Content = "After "
+            .. EMPTY_SCANS_BEFORE_HOP
+            .. " scans with 0 fruits, join another server (needs scan on).",
+        Default = false,
+        Callback = function(on)
+            hopWhenEmpty = on
+            if not on then
+                emptyStreak = 0
             end
         end,
     })
