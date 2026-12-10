@@ -4,6 +4,10 @@ local OASIS_LIB =
 local DISCORD = "https://discord.gg/005"
 local WEBSITE = "https://sh3dow.store/"
 
+local Env = if type(getgenv) == "function" then getgenv() else _G
+local Sh3dow = Env.SH3DOW or {}
+Env.SH3DOW = Sh3dow
+
 local function copy(text)
     if type(setclipboard) ~= "function" then
         return false
@@ -11,21 +15,16 @@ local function copy(text)
     return pcall(setclipboard, text)
 end
 
-local OasisUI = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
-if type(OasisUI) ~= "table" or type(OasisUI.CreateWindow) ~= "function" then
-    error("[SH3DOW] Failed to load UI")
+local Library = Sh3dow.Library
+if not Library or type(Library.CreateWindow) ~= "function" then
+    Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
+    if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
+        error("[SH3DOW] Failed to load UI")
+    end
+    Sh3dow.Library = Library
 end
 
-local function notify(title, content, kind)
-    OasisUI:Notify({
-        Title = title,
-        Content = content,
-        Type = kind or "Info",
-        Duration = 3,
-    })
-end
-
-local Window = OasisUI:CreateWindow({
+local Window = Library:CreateWindow({
     Title = "SH3DOW",
     Subtitle = "sh3dow.store",
     Icon = "ghost",
@@ -37,6 +36,20 @@ local Window = OasisUI:CreateWindow({
     CloseAction = "Hide",
     User = false,
 })
+
+Sh3dow.Window = Window
+
+local function notify(title, content, kind)
+    local lib = Sh3dow.Library
+    if lib and type(lib.Notify) == "function" then
+        lib:Notify({
+            Title = title,
+            Content = content,
+            Type = kind or "Info",
+            Duration = 3,
+        })
+    end
+end
 
 if Window.FavoritesEntry and Window.FavoritesEntry.Button then
     Window.FavoritesEntry.Button.Visible = false
@@ -77,4 +90,4 @@ main:Button({
     end,
 })
 
-return OasisUI
+return Library
