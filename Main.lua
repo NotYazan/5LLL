@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 50
+local MAIN_VERSION = 52
 local EMBEDDED_RELEASE_SHA = "4b72ed0"
 
 local OASIS_LIB =
@@ -92,8 +92,28 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 29
+Store.MinFruitsVersion = 30
 local priorBuildId = Store.BuildId
+local forceReload = Env.SH3DOW_FORCE_RELOAD == true
+if forceReload then
+    Env.SH3DOW_FORCE_RELOAD = false
+    Store.CommandsBooted = false
+    priorBuildId = nil
+end
+
+local function tryShowWindow()
+    local win = Store.Window
+    if not win then
+        return
+    end
+    for _, name in ipairs({ "Open", "Show", "Restore", "Toggle" }) do
+        local fn = win[name]
+        if type(fn) == "function" then
+            pcall(fn, win)
+            return
+        end
+    end
+end
 
 local function buildTeleportQueueSource()
     local url = BOOTSTRAP_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
@@ -143,7 +163,14 @@ if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.Command
     Store.BuildId = BUILD_ID
     clearConsole()
     registerTeleportQueue()
-    warn("[SH3DOW] Already loaded v" .. MAIN_VERSION .. " · " .. RELEASE_SHA .. " — skipped duplicate bootstrap")
+    tryShowWindow()
+    warn(
+        "[SH3DOW] Already loaded v"
+            .. MAIN_VERSION
+            .. " · "
+            .. RELEASE_SHA
+            .. " — skipped duplicate (rejoin to cold load, or set SH3DOW_FORCE_RELOAD = true)"
+    )
     return Store.Library
 end
 

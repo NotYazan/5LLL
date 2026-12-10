@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 29
+local FRUITS_VERSION = 30
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/4b72ed0/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -37,6 +37,11 @@ return function(ctx)
     local hopping = false
     local lastHopAt = 0
     local watchedJobId = game.JobId
+    local lastScanObject = nil
+    local lastScanPart = nil
+    local lastScanCount = 0
+    local lastScanSecondsLeft = SCAN_SECONDS
+    local flyStatusText = nil
     local PREFS_PATH = "SH3DOW/fruits_prefs.json"
 
     local function readPrefs()
@@ -448,21 +453,36 @@ return function(ctx)
         local host = showMarkers and getEspHost() or nil
         local seen = {}
         local ground = 0
+        local nearestObj
+        local nearestPart
+        local nearestDist = math.huge
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
         forEachGroundFruit(function(object)
             if seen[object] then
                 return
             end
+            local part = fruitPart(object)
+            if not part or not part.Parent then
+                return
+            end
             seen[object] = true
             ground += 1
-            if host then
-                local part = fruitPart(object)
-                if part then
-                    attachMarker(object, part, host)
+            if hrp then
+                local dist = (hrp.Position - part.Position).Magnitude
+                if dist < nearestDist then
+                    nearestDist = dist
+                    nearestObj = object
+                    nearestPart = part
                 end
+            end
+            if host then
+                attachMarker(object, part, host)
             end
         end)
 
+        lastScanObject = nearestObj
+        lastScanPart = nearestPart
         return ground
     end
 
@@ -489,6 +509,15 @@ return function(ctx)
     end
 
     local function formatScanStatus(count, secondsLeft)
+        if flyEnabled and type(flyStatusText) == "string" and flyStatusText ~= "" then
+            return string.format(
+                "%s\nMap: %d · %ds\nHop: %s",
+                flyStatusText,
+                count,
+                math.max(0, secondsLeft),
+                hopStatusWord()
+            )
+        end
         return string.format(
             "Map: %d\nNext: %ds\nHop: %s",
             count,
@@ -498,12 +527,25 @@ return function(ctx)
     end
 
     local function setScanCountdown(count, secondsLeft)
-        local key = tostring(count) .. ":" .. tostring(secondsLeft) .. ":" .. tostring(emptyStreak)
+        lastScanCount = count
+        lastScanSecondsLeft = secondsLeft
+        local key = tostring(count)
+            .. ":"
+            .. tostring(secondsLeft)
+            .. ":"
+            .. tostring(emptyStreak)
+            .. ":"
+            .. tostring(flyStatusText or "")
         if key == lastStatusKey then
             return
         end
         lastStatusKey = key
         setStatus(formatScanStatus(count, secondsLeft))
+    end
+
+    local function pushFlyStatus(text)
+        flyStatusText = text
+        setScanCountdown(lastScanCount, lastScanSecondsLeft)
     end
 
     local function waitUntilNextScan(token, count)
@@ -658,6 +700,11 @@ return function(ctx)
         local spot = goalPosition(resolve())
         if not spot then
             return false, nil, "no_target"
+        end
+
+        if StreamAhead then
+            pcall(streamAround, spot)
+            task.wait(0.35)
         end
 
         local lift = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
@@ -878,47 +925,40 @@ return function(ctx)
         end
     end
 
-    local function findNearestFruitFast()
-        local hrp = rootPart()
-        if not hrp then
-            return nil
-        end
+    local function validFlyTarget(object, part, stashes)
+        return object
+            and object.Parent
+            and part
+            and part.Parent
+            and looksLikeFruit(object)
+            and onGround(object, stashes)
+    end
+
+    local function findFlyTarget()
         local stashes = stashList()
-        local nearest
-        local nearestDist = math.huge
-
-        local function consider(object)
-            if not looksLikeFruit(object) or not onGround(object, stashes) then
-                return
-            end
-            local part = fruitPart(object)
-            if not part then
-                return
-            end
-            local dist = (hrp.Position - part.Position).Magnitude
-            if dist < nearestDist then
-                nearestDist = dist
-                nearest = object
-            end
+        if validFlyTarget(lastScanObject, lastScanPart, stashes) then
+            local hrp = rootPart()
+            local dist = hrp and (hrp.Position - lastScanPart.Position).Magnitude or 0
+            return lastScanObject, lastScanPart, dist
         end
+        return findNearestFruit()
+    end
 
-        for _, child in ipairs(workspace:GetChildren()) do
-            consider(child)
-            for _, sub in ipairs(child:GetChildren()) do
-                if sub:IsA("Model") or sub:IsA("Tool") then
-                    consider(sub)
-                end
-            end
+    local function shortFruitName(object)
+        if not object then
+            return "fruit"
         end
-
-        if not nearest then
-            return findNearestFruit()
+        local name = object.Name == "Fruit" and "Fruit" or object.Name
+        local short = string.sub(name, 1, 14)
+        if #name > 14 then
+            short ..= "…"
         end
-        return nearest, nearestDist
+        return short
     end
 
     stopFly = function()
         flyToken += 1
+        flyStatusText = nil
         disconnectFlyConn()
         releaseFlyHold()
     end
@@ -934,23 +974,18 @@ return function(ctx)
                 if not rootPart() then
                     task.wait(0.3)
                 elseif os.clock() >= nextFind or not targetObject or not targetObject.Parent then
-                    targetObject, _ = findNearestFruitFast()
-                    targetPart = targetObject and fruitPart(targetObject) or nil
+                    targetObject, targetPart = findFlyTarget()
                     nextFind = os.clock() + FLY_FIND_EVERY
                     if not targetPart then
-                        setStatus3("Fly", "No fruit", "Retry…")
+                        pushFlyStatus("Fly: no target")
                         task.wait(0.5)
                     else
-                        local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
-                        local short = string.sub(name, 1, 14)
-                        if #name > 14 then
-                            short ..= "…"
-                        end
-                        setStatus3("Fly", short, hopStatusWord())
+                        pushFlyStatus("Fly: » " .. shortFruitName(targetObject))
                     end
                 elseif targetPart and targetPart.Parent then
                     local part = targetPart
                     local label = targetObject.Name or "fruit"
+                    pushFlyStatus("Fly: go » " .. shortFruitName(targetObject))
                     local keepGoing = function()
                         return token == flyToken and flyEnabled and part.Parent ~= nil
                     end
@@ -970,9 +1005,10 @@ return function(ctx)
                         end
                         if picked and pickNote ~= "gone" and pickNote ~= "off" then
                             toast("Bag", "Picked: " .. tostring(pickNote), "Success")
-                            setStatus3("Bag", tostring(pickNote), hopStatusWord())
+                            pushFlyStatus("Bag: " .. tostring(pickNote))
                         else
                             toast("Fly", "Arrived at fruit", "Success")
+                            pushFlyStatus("Fly: arrived")
                         end
                         releaseFlyHold()
                         targetObject = nil
@@ -982,7 +1018,10 @@ return function(ctx)
                         releaseFlyHold()
                         targetObject = nil
                         targetPart = nil
-                        setStatus3("Fly", "Retry", hopStatusWord())
+                        pushFlyStatus("Fly: retry (" .. tostring(reason) .. ")")
+                        if reason == "timeout" or reason == "stall" then
+                            pcall(LocalPlayer.RequestStreamAroundAsync, LocalPlayer, part.Position, 2)
+                        end
                         task.wait(0.25)
                     else
                         releaseFlyHold()
@@ -1222,6 +1261,7 @@ return function(ctx)
         end
 
         hopping = true
+        stopFly()
         setStatus3("Hop", "Finding server", "…")
         lastHopAt = os.clock()
 
@@ -1246,6 +1286,9 @@ return function(ctx)
             end
 
             hopping = false
+            if flyEnabled then
+                startFlyWorker()
+            end
             if ok and mode == "prompt" then
                 setStatus3("Hop", "Confirm popup", hopStatusWord())
                 return
