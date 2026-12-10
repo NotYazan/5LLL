@@ -1,4 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
+local FRUITS_VERSION = 3
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -383,8 +384,11 @@ return function(ctx)
         end)
     end
 
+    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION)
+
     local tab = Window:Tab({ Title = "Fruits", Icon = "map-pin" })
     local main = tab:Section({ Title = "Map scan", Side = "Left" })
+    local server = tab:Section({ Title = "Server", Side = "Right" })
 
     statusParagraph = main:Paragraph({
         Title = "Status",
@@ -415,20 +419,6 @@ return function(ctx)
     })
 
     main:Toggle({
-        Title = "Hop if empty",
-        Content = "After "
-            .. EMPTY_SCANS_BEFORE_HOP
-            .. " scans with 0 fruits, join another server (needs scan on).",
-        Default = false,
-        Callback = function(on)
-            hopWhenEmpty = on
-            if not on then
-                emptyStreak = 0
-            end
-        end,
-    })
-
-    main:Toggle({
         Title = "Show markers",
         Content = "Light labels on fruits (cleared every scan).",
         Default = false,
@@ -451,7 +441,7 @@ return function(ctx)
         end,
     })
 
-    main:Button({
+    server:Button({
         Title = "Hop",
         Icon = "shuffle",
         Style = "Primary",
@@ -463,6 +453,20 @@ return function(ctx)
                 else
                     toast("Hop", "Try again in a few seconds", "Warning")
                 end
+            end
+        end,
+    })
+
+    server:Toggle({
+        Title = "Hop if empty",
+        Content = "After "
+            .. EMPTY_SCANS_BEFORE_HOP
+            .. " scans with 0 fruits, auto hop (needs Fruit scan on).",
+        Default = false,
+        Callback = function(on)
+            hopWhenEmpty = on
+            if not on then
+                emptyStreak = 0
             end
         end,
     })

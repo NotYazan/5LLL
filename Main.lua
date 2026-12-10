@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 20
+local MAIN_VERSION = 21
 -- jsDelivr keeps an old copy after moving the @stable tag; @main (or a commit SHA) is fresh.
 local CDN_REF = "main"
 local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@" .. CDN_REF
@@ -15,6 +15,10 @@ local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
 Store.MainVersion = MAIN_VERSION
+if Store.CachedMainVersion ~= MAIN_VERSION then
+    Store.FileCache = {}
+    Store.CachedMainVersion = MAIN_VERSION
+end
 Store.FileCache = Store.FileCache or {}
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
