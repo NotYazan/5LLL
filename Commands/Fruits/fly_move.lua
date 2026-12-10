@@ -1,4 +1,4 @@
--- Blox Fruits fly mover (settings from SH3DOW oasis MoveTo). No scan/counter logic.
+-- Source copy for editing — runtime fly is inlined in init.lua (one HttpGet).
 return function()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")

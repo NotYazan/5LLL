@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 47
+local MAIN_VERSION = 48
 local EMBEDDED_RELEASE_SHA = "cc9bab6"
 
 local OASIS_LIB =
@@ -24,7 +24,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 26
+Store.MinFruitsVersion = 27
 local priorBuildId = Store.BuildId
 
 local function buildTeleportQueueSource()
