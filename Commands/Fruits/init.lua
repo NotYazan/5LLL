@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 7
+local FRUITS_VERSION = 8
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -17,14 +17,18 @@ return function(ctx)
     local ESP_FOLDER = "5LLL-FruitsEsp"
     local TAG = "5LLLFruitEspMark"
 
-    local FLY_SPEED = 260
-    local FLY_STEP_WAIT = 0.12
+    local FLY_SPEED = 90
+    local FLY_STEP_WAIT = 0.22
+    local FLY_MAX_STEP = 10
     local FLY_FIND_EVERY = 2.5
-    local FLY_ARRIVE = 5
+    local FLY_ARRIVE = 6
+    local FLY_PAUSE_EVERY = 12
+    local FLY_PAUSE_SEC = 0.55
 
     local loopToken = 0
     local flyToken = 0
     local flyEnabled = false
+    local flyMoveSteps = 0
     local statusParagraph
     local lastCount = -1
     local markersOn = false
@@ -333,7 +337,10 @@ return function(ctx)
         if dist <= FLY_ARRIVE then
             return true
         end
-        local move = math.min(dist, FLY_SPEED * FLY_STEP_WAIT)
+        if dist < 0.05 then
+            return true
+        end
+        local move = math.min(dist, FLY_MAX_STEP, FLY_SPEED * FLY_STEP_WAIT)
         local look = delta.Unit
         hrp.CFrame = CFrame.new(hrp.Position + look * move, hrp.Position + look * move + look)
         hrp.AssemblyLinearVelocity = Vector3.zero
@@ -346,6 +353,7 @@ return function(ctx)
         local token = flyToken
         task.spawn(function()
             setFlyNoclip(true)
+            flyMoveSteps = 0
             local targetObject
             local targetPart
             local nextFind = 0
@@ -369,6 +377,11 @@ return function(ctx)
                         task.wait(0.8)
                         targetObject = nil
                         targetPart = nil
+                    else
+                        flyMoveSteps += 1
+                        if flyMoveSteps % FLY_PAUSE_EVERY == 0 then
+                            task.wait(FLY_PAUSE_SEC)
+                        end
                     end
                     task.wait(FLY_STEP_WAIT)
                 else
@@ -726,7 +739,7 @@ return function(ctx)
 
     main:Toggle({
         Title = "Fly to fruit",
-        Content = "Flies your character to the nearest fruit on the map.",
+        Content = "Slow fly to nearest fruit (lower speed = less CChain kicks).",
         Default = false,
         Callback = function(on)
             flyEnabled = on

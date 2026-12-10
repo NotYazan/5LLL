@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 26
+local MAIN_VERSION = 27
 -- Permanent loader + modules: GitHub main (jsDelivr @main can stay stale).
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/main"
 
