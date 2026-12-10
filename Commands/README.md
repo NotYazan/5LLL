@@ -1,23 +1,28 @@
 # Commands
 
-Each feature = **one folder** under `Commands/`. Commands do **not** import each other.
+`Main.lua` loads **only** `Commands/init.lua`. That file loads every feature folder.
 
-## Add a new feature
+## Add a feature
 
-1. Create `Commands/YourFeature/init.lua`
-2. Return a function that receives `ctx` (`Window`, `Library`, `Store`, `copy`, `toast`)
-3. Add `"YourFeature"` to `Commands/manifest.lua`
+1. Create `Commands/YourFeature/init.lua` → `return function(ctx) ... end`
+2. **Local (Solara):** auto-detected via `listfiles` — nothing else.
+3. **CDN (`@stable`):** add `"YourFeature"` to `Commands/registry.lua`.
 
-Example layout for fruit farming later:
-
-```
-Commands/
-  Fruits/
-    init.lua      -- UI + logic for fruits only
-    config.lua    -- optional, used only inside Fruits/
-```
+Optional sort: `Commands/order.lua`
 
 ## Rules
 
-- No `require` / `load` from sibling command folders
-- If one command breaks, others still load (`pcall` per command in `Main.lua`)
+- No imports between command folders (`Fruits` must not load `Home`).
+- Each command is wrapped in `pcall` — one failure does not kill the hub.
+- Heavy commands load on `task.defer` (Home loads first for less lag).
+
+## Example
+
+```
+Commands/
+  init.lua
+  registry.lua
+  order.lua
+  Home/init.lua
+  Fruits/init.lua    ← future
+```

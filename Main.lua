@@ -1,6 +1,7 @@
--- SH3DOW bootstrap only: OasisUI shell + load Commands from manifest.
-local MAIN_VERSION = 12
+-- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
+local MAIN_VERSION = 13
 local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable"
+
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
 
@@ -12,27 +13,37 @@ local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
 Store.MainVersion = MAIN_VERSION
+Store.FileCache = Store.FileCache or {}
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
 
 local function readFile(relativePath)
+    if Store.FileCache[relativePath] then
+        return Store.FileCache[relativePath]
+    end
+
     local tries = {
         relativePath,
         "SH3DOW/" .. relativePath,
         "workspace/SH3DOW/" .. relativePath,
     }
+
     if readfile and isfile then
         for _, path in ipairs(tries) do
             if isfile(path) then
                 local ok, body = pcall(readfile, path)
                 if ok and type(body) == "string" then
+                    Store.FileCache[relativePath] = body
                     return body
                 end
             end
         end
     end
+
     local url = STABLE_BASE .. "/" .. relativePath:gsub(" ", "%%20")
-    return game:HttpGet(url)
+    local body = game:HttpGet(url)
+    Store.FileCache[relativePath] = body
+    return body
 end
 
 local function copy(text)
@@ -175,30 +186,8 @@ local ctx = {
     toast = toast,
 }
 
-local function loadCommands()
-    local manifestSrc = readFile("Commands/manifest.lua")
-    local manifest = loadstring(manifestSrc, "@Commands/manifest.lua")()
-    if type(manifest) ~= "table" then
-        error("[SH3DOW] Commands/manifest.lua must return a table")
-    end
-
-    for _, name in ipairs(manifest) do
-        local rel = "Commands/" .. name .. "/init.lua"
-        local ok, err = pcall(function()
-            local src = readFile(rel)
-            local run = loadstring(src, "@" .. rel)()
-            if type(run) ~= "function" then
-                error("must return function(ctx)")
-            end
-            run(ctx)
-        end)
-        if not ok then
-            warn("[SH3DOW] Command failed:", name, err)
-        end
-    end
-end
-
-loadCommands()
+local boot = loadstring(readFile("Commands/init.lua"), "@Commands/init.lua")()
+boot(ctx, readFile)
 
 task.defer(function()
     layoutBottomSidebar(Window)

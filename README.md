@@ -3,25 +3,24 @@
 - **Discord:** [discord.gg/005](https://discord.gg/005)
 - **Website:** [sh3dow.store](https://sh3dow.store/)
 
-## Load (fixed — does not change)
-
-Use this only. Tag `stable` on GitHub is pinned; we do not move it unless you ask for an update.
+## Load (fixed)
 
 ```lua
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable/Main.lua"))()
 ```
 
-Same line is in `Load.lua`.
+**Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
 
-**Menu key:** `Insert`
+## Architecture
 
-## Commands (features)
+| File | Role |
+|------|------|
+| `Main.lua` | OasisUI shell only |
+| `Commands/init.lua` | Auto-loads every `Commands/<Name>/init.lua` |
+| `Commands/<Name>/init.lua` | One isolated feature |
 
-Each feature lives in `Commands/FeatureName/init.lua`. Listed in `Commands/manifest.lua`. Commands never import each other; `Main.lua` loads each with `pcall`.
+No feature imports another. Failed features warn in console only.
 
-**Note:** Tag `@stable` is frozen until you request an update. New command layout is on `main` until `stable` is moved.
+**Local:** folders auto-found. **CDN:** list names in `Commands/registry.lua`.
 
-## Update policy
-
-- `stable` = production loader (frozen).
-- `main` = development; use `@main` only when testing.
+See `Commands/README.md`.
