@@ -1,6 +1,6 @@
 -- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
 -- _sha MUST be the git commit that contains this file + Main.lua (same pin for hop queue).
-local _sha = "4794a08"
+local _sha = "68ac950"
 local _mainVer = 63
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
