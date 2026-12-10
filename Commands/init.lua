@@ -114,7 +114,7 @@ return function(ctx, readFile)
         local src = fetch(rel)
         if folderName == "Fruits" then
             local ver = moduleVersion(src, "FRUITS_VERSION")
-            local need = tonumber(Store.MinFruitsVersion) or 21
+            local need = tonumber(Store.MinFruitsVersion) or 22
             if not ver or ver < need then
                 error(
                     string.format(

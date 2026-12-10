@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 21
+local FRUITS_VERSION = 22
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/efe0623/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -354,9 +354,54 @@ return function(ctx)
         return ground
     end
 
+    local lastStatusKey = ""
+
     local function setStatus(text)
+        lastStatusKey = text
         if statusParagraph and type(statusParagraph.SetContent) == "function" then
             statusParagraph:SetContent(text)
+        end
+    end
+
+    local function formatScanStatus(count, secondsLeft)
+        local msg = string.format(
+            "Fruits on map: %d\nNext scan in %ds",
+            count,
+            math.max(0, secondsLeft)
+        )
+        if hopWhenEmpty then
+            msg ..= string.format(
+                "\nHop when empty: %d/%d empty scans",
+                emptyStreak,
+                EMPTY_SCANS_BEFORE_HOP
+            )
+        end
+        return msg
+    end
+
+    local function setScanCountdown(count, secondsLeft)
+        local key = tostring(count) .. ":" .. tostring(secondsLeft) .. ":" .. tostring(emptyStreak)
+        if key == lastStatusKey then
+            return
+        end
+        lastStatusKey = key
+        setStatus(formatScanStatus(count, secondsLeft))
+    end
+
+    local function waitUntilNextScan(token, count)
+        local deadline = os.clock() + SCAN_SECONDS
+        local lastShown = -1
+        while token == loopToken and workerNeeded() do
+            local left = deadline - os.clock()
+            if left <= 0 then
+                break
+            end
+            local shown = math.ceil(left)
+            if shown ~= lastShown then
+                lastShown = shown
+                setScanCountdown(count, shown)
+            end
+            task.wait(0.25)
         end
     end
 
@@ -840,19 +885,7 @@ return function(ctx)
                     emptyStreak += 1
                 end
 
-                local msg = string.format(
-                    "Fruits on map: %d\nNext scan in %ds",
-                    count,
-                    SCAN_SECONDS
-                )
-                if hopWhenEmpty then
-                    msg ..= string.format(
-                        "\nHop when empty: %d/%d empty scans",
-                        emptyStreak,
-                        EMPTY_SCANS_BEFORE_HOP
-                    )
-                end
-                setStatus(msg)
+                setScanCountdown(count, SCAN_SECONDS)
 
                 if scanEnabled and count ~= lastCount then
                     lastCount = count
@@ -864,12 +897,7 @@ return function(ctx)
                     hopToServer(false)
                 end
 
-                for _ = 1, SCAN_SECONDS do
-                    if token ~= loopToken then
-                        return
-                    end
-                    task.wait(1)
-                end
+                waitUntilNextScan(token, count)
             end
         end)
     end

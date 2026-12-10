@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 41
+local MAIN_VERSION = 42
 -- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
 local RELEASE_SHA = "efe0623"
 local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
@@ -22,7 +22,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 21
+Store.MinFruitsVersion = 22
 local priorBuildId = Store.BuildId
 
 local function buildTeleportQueueSource()
