@@ -1,5 +1,5 @@
 -- SH3DOW Main.lua version (printed in console when loaded)
-local MAIN_VERSION = 6
+local MAIN_VERSION = 7
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -63,6 +63,45 @@ if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
 end
 Store.Library = Library
 
+local function layoutBottomSidebar(win)
+    local Util = Library.Util
+    local bottom = win.SidebarBottom
+    if not bottom or not Util then
+        return
+    end
+
+    -- OasisUI default: Settings=1, profile=2. We want profile, divider, Settings.
+    if win.UserCard then
+        win.UserCard.LayoutOrder = 1
+    end
+
+    for _, tab in win.Tabs do
+        if tab.Id == "Settings" and tab.Entry and tab.Entry.Button then
+            tab.Entry.Button.LayoutOrder = 3
+        end
+    end
+
+    if not bottom:FindFirstChild("SH3DOW_SidebarDivider") then
+        local holder = Util.New("Frame", {
+            Name = "SH3DOW_SidebarDivider",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 10),
+            LayoutOrder = 2,
+            Parent = bottom,
+        })
+        Util.New("Frame", {
+            Size = UDim2.new(1, -16, 0, 1),
+            Position = UDim2.new(0, 8, 0.5, 0),
+            Theme = { BackgroundColor3 = "Divider" },
+            Parent = holder,
+        })
+    end
+
+    if win._layoutSidebar then
+        win:_layoutSidebar()
+    end
+end
+
 local Window = Library:CreateWindow({
     Title = "SH3DOW",
     Subtitle = "sh3dow.store",
@@ -90,22 +129,13 @@ Window:SetCompact(false, true)
 Window:SetFitScreen(true)
 Window:SetScale(1)
 
-if Window._layoutSidebar then
-    Window:_layoutSidebar()
-end
+layoutBottomSidebar(Window)
 
 local fe = Window.FavoritesEntry
 if fe and fe.Button then
     fe.Button.Visible = false
     fe.Button.Size = UDim2.new(1, 0, 0, 0)
 end
-
-task.defer(function()
-    if Window._layoutSidebar then
-        Window:_layoutSidebar()
-    end
-    Window:SaveState()
-end)
 
 local home = Window:Tab({ Title = "Home", Icon = "house" })
 local main = home:Section({ Title = "SH3DOW", Side = "Left" })
@@ -141,5 +171,10 @@ main:Button({
         end
     end,
 })
+
+task.defer(function()
+    layoutBottomSidebar(Window)
+    Window:SaveState()
+end)
 
 return Library
