@@ -1,6 +1,14 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "8ff01f8" -- must equal git commit for this tree; run tools/Set-Pin.ps1 after release commits
+local PIN = "8ff01f8" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
+
+--<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1
+local Release = {
+    Repo = "NotYazan/5LLL",
+    MainVersion = 64,
+    MinFruitsVersion = 43,
+}
+--</RELEASE_MANIFEST>
 
 local env = _G
 if type(getgenv) == "function" then
@@ -9,6 +17,17 @@ end
 
 local store = env.SH3DOW or {}
 env.SH3DOW = store
+
+if type(Release) ~= "table" or type(Release.MainVersion) ~= "number" then
+    return warn("[SH3DOW] Load.lua Release manifest broken — fix Release.lua and run Set-Pin.ps1")
+end
+
+if type(Release.Repo) == "string" and Release.Repo ~= "" then
+    REPO = Release.Repo
+end
+
+local mainVer = Release.MainVersion
+local buildId = tostring(mainVer) .. ":" .. PIN
 
 local function rawUrl(commit, relativePath)
     return "https://raw.githubusercontent.com/"
@@ -21,46 +40,31 @@ local function rawUrl(commit, relativePath)
         .. tostring(os.time())
 end
 
+local function isBadHttpBody(body)
+    if type(body) ~= "string" or body == "" then
+        return true
+    end
+    local head = body:sub(1, 80)
+    if head:sub(1, 4) == "404:" or head:sub(1, 5) == "HTTP/" then
+        return true
+    end
+    if head:sub(1, 1) == "<" then
+        return true
+    end
+    return false
+end
+
 local function httpGet(url)
     local ok, body = pcall(game.HttpGet, game, url)
-    if ok and type(body) == "string" and body ~= "" then
-        return body
+    if not ok or isBadHttpBody(body) then
+        return nil, body
     end
-    return nil
+    return body, nil
 end
-
-local function fetchModule(commit, relativePath, label)
-    local url = rawUrl(commit, relativePath)
-    local body = httpGet(url)
-    if not body then
-        return nil, "HttpGet failed: " .. url
-    end
-    local chunk, err = loadstring(body, label or ("@" .. relativePath))
-    if type(chunk) ~= "function" then
-        return nil, "compile " .. relativePath .. ": " .. tostring(err)
-    end
-    local okRun, result = pcall(chunk)
-    if not okRun then
-        return nil, "run " .. relativePath .. ": " .. tostring(result)
-    end
-    return result, nil
-end
-
-local release, relErr = fetchModule(PIN, "Release.lua", "@SH3DOW/Release.lua")
-if type(release) ~= "table" or type(release.MainVersion) ~= "number" then
-    return warn("[SH3DOW] Release.lua invalid: " .. tostring(relErr))
-end
-
-if type(release.Repo) == "string" and release.Repo ~= "" then
-    REPO = release.Repo
-end
-
-local mainVer = release.MainVersion
-local buildId = tostring(mainVer) .. ":" .. PIN
 
 env.SH3DOW_LOADER_SHA = PIN
 env.SH3DOW_BOOT_TOKEN = (env.SH3DOW_BOOT_TOKEN or 0) + 1
-store.Release = release
+store.Release = Release
 store.LoaderCommit = PIN
 store.SessionMainVersion = math.max(tonumber(store.SessionMainVersion) or 0, mainVer)
 
@@ -70,7 +74,8 @@ warn(
         .. " | Main v"
         .. mainVer
         .. " | Fruits>="
-        .. tostring(release.MinFruitsVersion or "?")
+        .. tostring(Release.MinFruitsVersion or "?")
+        .. " | delete old ~110-char scripts"
 )
 
 local function waitForBoot(maxSec)
@@ -101,10 +106,17 @@ end
 
 store._BootInProgress = true
 
-local mainBody = httpGet(rawUrl(PIN, "Main.lua"))
+local mainUrl = rawUrl(PIN, "Main.lua")
+local mainBody, mainErr = httpGet(mainUrl)
 if not mainBody then
     store._BootInProgress = false
-    return warn("[SH3DOW] HttpGet failed: " .. rawUrl(PIN, "Main.lua"))
+    return warn(
+        "[SH3DOW] Main missing at pin "
+            .. PIN
+            .. " (got "
+            .. tostring(mainErr)
+            .. "). Use full Load.lua URL from README, not Main.lua shortcut."
+    )
 end
 
 local chunk, err = loadstring(mainBody, "@SH3DOW/Main.lua")

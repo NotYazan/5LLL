@@ -1,7 +1,7 @@
 --[[
   SH3DOW release manifest — single place for product versions.
   Bump MainVersion / MinFruitsVersion here each release.
-  Git pin (Load.lua `PIN`) must be the commit that contains this file + Main + modules.
+  Edit here, then run tools/Set-Pin.ps1 (copies manifest into Load.lua + sets PIN).
 ]]
 return {
     Repo = "NotYazan/5LLL",

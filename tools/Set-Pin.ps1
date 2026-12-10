@@ -1,14 +1,30 @@
-# Sets Load.lua PIN to current git HEAD (short). Run after release commit, then commit pin + push.
+# Sync Release.lua -> Load.lua manifest, set PIN to git HEAD. Run after version bump commit.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+
 $sha = (git rev-parse --short HEAD).Trim()
 if (-not $sha) { throw "Not a git repo or no commits." }
+
+$releasePath = Join-Path $root "Release.lua"
 $loadPath = Join-Path $root "Load.lua"
+if (-not (Test-Path $releasePath)) { throw "Missing Release.lua" }
+if (-not (Test-Path $loadPath)) { throw "Missing Load.lua" }
+
+$relText = Get-Content -Raw -Path $releasePath
+if ($relText -notmatch 'return\s*\{([\s\S]*?)\}\s*$') {
+    throw "Release.lua: expected return { ... }"
+}
+$inner = $Matches[1].TrimEnd()
+$manifestBlock = "--<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1`nlocal Release = {`n$inner`n}`n--</RELEASE_MANIFEST>"
+
 $content = Get-Content -Raw -Path $loadPath
-$new = $content -replace 'local PIN = "[^"]+"', "local PIN = `"$sha`""
-if ($new -eq $content) { throw "Load.lua: could not find 'local PIN = ...' line." }
-Set-Content -Path $loadPath -Value $new -NoNewline
-Write-Host "Load.lua PIN -> $sha"
-Write-Host "Next: git add Load.lua README.md; git commit -m Pin release $sha; git push"
-Write-Host "Customer URL: https://raw.githubusercontent.com/NotYazan/5LLL/$sha/Load.lua"
+$content = $content -replace 'local PIN = "[^"]+"', "local PIN = `"$sha`""
+$pattern = '(?s)--<RELEASE_MANIFEST>.*?--</RELEASE_MANIFEST>'
+if ($content -notmatch $pattern) { throw "Load.lua: missing RELEASE_MANIFEST markers." }
+$content = [regex]::Replace($content, $pattern, $manifestBlock)
+
+Set-Content -Path $loadPath -Value $content -NoNewline
+Write-Host "Release manifest synced; Load.lua PIN -> $sha"
+Write-Host "Next: git add Load.lua; git commit -m Pin release $sha; git push"
+Write-Host "Customer: loadstring(game:HttpGet(`"https://raw.githubusercontent.com/NotYazan/5LLL/$sha/Load.lua?_=`" .. os.time()))()"

@@ -29,7 +29,7 @@ Roblox console noise (`Invalid entry`, `Cloud instance`, NPC `Humanoid` errors) 
 | 4 | Update README loader URL `PIN`, commit **Pin release**, `git push`. |
 | 5 | Give customers **only** the new `Load.lua` URL. |
 
-**Single source of truth:** `Release.lua` (versions) + `Load.lua` `PIN` (git commit for all HTTP files). `Main.lua` and commands load only through `Load.lua`.
+**Single source of truth:** edit `Release.lua`, run `tools/Set-Pin.ps1` (syncs manifest into `Load.lua` + sets `PIN`). `Load.lua` is the only HTTP entry for customers. `Release.lua` is not fetched at runtime (avoids 404 when an old shortcut points at the wrong commit).
 
 ## Architecture
 
