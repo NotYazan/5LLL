@@ -9,10 +9,10 @@
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"))()
 ```
 
-Pinned (if `@main` lags on CDN): replace `5893abc` with the latest commit on GitHub.
+Pinned (if `@main` lags on CDN): replace `fcf20f6` with the latest commit on GitHub.
 
 ```lua
-loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@5893abc/Main.lua"))()
+loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@fcf20f6/Main.lua"))()
 ```
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
