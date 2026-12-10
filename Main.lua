@@ -1,6 +1,6 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
 local MAIN_VERSION = 55
-local EMBEDDED_RELEASE_SHA = "58f9fe0"
+local EMBEDDED_RELEASE_SHA = "1eb6a29"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
