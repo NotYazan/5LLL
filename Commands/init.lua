@@ -32,7 +32,7 @@ return function(ctx, readFile)
 
     local function discoverFromDisk()
         local found = {}
-        local roots = { root, "SH3DOW/" .. root, "workspace/SH3DOW/" .. root }
+        local roots = { root }
         local entryPattern = entry:gsub("%%", "%%%%"):gsub("%.", "%%.")
 
         if not listfiles then

@@ -3,17 +3,13 @@
 - **Discord:** [discord.gg/005](https://discord.gg/005)
 - **Website:** [sh3dow.store](https://sh3dow.store/)
 
-## Load (fixed)
+## Load (one link — always latest on `main`)
 
 ```lua
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"))()
 ```
 
-Pinned (if `@main` lags on CDN): replace `8ac46db` with the latest commit on GitHub.
-
-```lua
-loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@8ac46db/Main.lua"))()
-```
+Same line is in `Load.lua`. Do **not** use `@stable` (jsDelivr can keep an old copy). You do **not** need to change this URL when we update the repo.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
 
@@ -22,11 +18,9 @@ loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@8ac46db/Main.
 | File | Role |
 |------|------|
 | `Main.lua` | OasisUI shell only |
-| `Commands/init.lua` | Auto-loads every `Commands/<Name>/init.lua` |
+| `Commands/init.lua` | Loads commands from `Commands/defs.lua` |
 | `Commands/<Name>/init.lua` | One isolated feature |
 
 No feature imports another. Failed features warn in console only.
 
-**Local:** folders auto-found. **CDN:** list names in `Commands/registry.lua`.
-
-See `Commands/README.md`.
+See `Commands/defs.lua` to enable command folders.

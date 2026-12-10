@@ -1,6 +1,6 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 22
--- jsDelivr keeps an old copy after moving the @stable tag; @main (or a commit SHA) is fresh.
+local MAIN_VERSION = 23
+-- Permanent loader uses @main (see Load.lua). Child files load from the same ref.
 local CDN_REF = "main"
 local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@" .. CDN_REF
 
@@ -28,11 +28,8 @@ local function readFile(relativePath)
         return Store.FileCache[relativePath]
     end
 
-    local tries = {
-        relativePath,
-        "SH3DOW/" .. relativePath,
-        "workspace/SH3DOW/" .. relativePath,
-    }
+    -- 5LLL only: local file in this tree, else GitHub CDN (no other project folders).
+    local tries = { relativePath }
 
     if readfile and isfile then
         for _, path in ipairs(tries) do
