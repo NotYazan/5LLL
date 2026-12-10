@@ -15,29 +15,17 @@ local function copy(text)
     return pcall(setclipboard, text)
 end
 
-local Library = Sh3dow.Library
-if not Library or type(Library.CreateWindow) ~= "function" then
-    Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
-    if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
-        error("[SH3DOW] Failed to load UI")
-    end
-    Sh3dow.Library = Library
+if Sh3dow.Library and type(Sh3dow.Library.Unload) == "function" then
+    pcall(function()
+        Sh3dow.Library:Unload()
+    end)
 end
 
-local Window = Library:CreateWindow({
-    Title = "SH3DOW",
-    Subtitle = "sh3dow.store",
-    Icon = "ghost",
-    Folder = "SH3DOW",
-    Theme = "Midnight",
-    ToggleKey = Enum.KeyCode.Insert,
-    Settings = true,
-    Search = false,
-    CloseAction = "Hide",
-    User = false,
-})
-
-Sh3dow.Window = Window
+local Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
+if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
+    error("[SH3DOW] Failed to load UI")
+end
+Sh3dow.Library = Library
 
 local function notify(title, content, kind)
     local lib = Sh3dow.Library
@@ -50,6 +38,22 @@ local function notify(title, content, kind)
         })
     end
 end
+
+-- User omitted on purpose: OasisUI shows your Roblox display name + avatar here.
+-- Settings = true: pinned Settings tab (gear) at the bottom of the sidebar.
+local Window = Library:CreateWindow({
+    Title = "SH3DOW",
+    Subtitle = "sh3dow.store",
+    Icon = "ghost",
+    Folder = "SH3DOW",
+    Theme = "Midnight",
+    ToggleKey = Enum.KeyCode.Insert,
+    Settings = true,
+    Search = false,
+    CloseAction = "Hide",
+})
+
+Sh3dow.Window = Window
 
 if Window.FavoritesEntry and Window.FavoritesEntry.Button then
     Window.FavoritesEntry.Button.Visible = false
