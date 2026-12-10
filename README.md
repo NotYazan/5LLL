@@ -6,10 +6,10 @@
 ## Load (fixed URL — always latest `main`)
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/main/Main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua"))()
 ```
 
-Same line is in `Load.lua`. **Never change this URL.** Pushing to `main` updates what it loads.
+Same line is in `Load.lua`. Use **`refs/heads/main`** (not `/main/`) or GitHub raw may return an old copy. Do not change this URL when we update the repo.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
 

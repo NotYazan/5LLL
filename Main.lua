@@ -1,7 +1,7 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 28
--- Permanent loader + modules: GitHub main (jsDelivr @main can stay stale).
-local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/main"
+local MAIN_VERSION = 29
+-- Use refs/heads/main — raw .../main/... can serve a stale cached file on CDN.
+local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 
 local OASIS_LIB =
@@ -15,11 +15,8 @@ local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
 Store.MainVersion = MAIN_VERSION
-if Store.CachedMainVersion ~= MAIN_VERSION then
-    Store.FileCache = {}
-    Store.CachedMainVersion = MAIN_VERSION
-end
-Store.FileCache = Store.FileCache or {}
+Store.FileCache = {}
+Store.CachedMainVersion = MAIN_VERSION
 Store.BootstrapUrl = BOOTSTRAP_URL
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
@@ -44,7 +41,11 @@ local function readFile(relativePath)
         end
     end
 
-    local url = REPO_RAW .. "/" .. relativePath:gsub(" ", "%%20")
+    local url = REPO_RAW
+        .. "/"
+        .. relativePath:gsub(" ", "%%20")
+        .. "?mv="
+        .. tostring(MAIN_VERSION)
     local body = game:HttpGet(url)
     Store.FileCache[relativePath] = body
     return body
