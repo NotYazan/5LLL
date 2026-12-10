@@ -1,4 +1,4 @@
-local _sha = "a566ea2"
+local _sha = "9475eeb"
 local env = if type(getgenv) == "function" then getgenv() else _G
 env.SH3DOW_LOADER_SHA = _sha
 env.SH3DOW_FORCE_RELOAD = true
