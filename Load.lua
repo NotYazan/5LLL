@@ -1,6 +1,6 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "47bf7c7" -- must equal git commit for this tree; run tools/Set-Pin.ps1 after release commits
+local PIN = "8ff01f8" -- must equal git commit for this tree; run tools/Set-Pin.ps1 after release commits
 
 local env = _G
 if type(getgenv) == "function" then
