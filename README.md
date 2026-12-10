@@ -3,15 +3,15 @@
 - **Discord:** [discord.gg/005](https://discord.gg/005)
 - **Website:** [sh3dow.store](https://sh3dow.store/)
 
-## Load (fixed — use tag `live`)
+## Load
 
-GitHub `refs/heads/main` can serve an old copy. The **`live`** tag tracks the latest release.
+Use **`refs/heads/main`** (not `refs/tags/live` — force-moving `live` left raw CDN serving old `Main.lua`).
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live/Main.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua?_=" .. os.time()))()
 ```
 
-Same as `Load.lua`. `os.time()` avoids executor `HttpGet` cache. **Do not change the URL** (we move the `live` tag when we update).
+Same as `Load.lua`. `?_=` + `os.time()` reduces executor cache hits.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 

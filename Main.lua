@@ -1,7 +1,8 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 37
--- refs/heads/main on raw GitHub can lag; tag `live` is updated on each release.
-local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live"
+local MAIN_VERSION = 38
+-- raw.githubusercontent.com can keep an old copy under refs/tags/live after `git push -f` on the tag.
+-- refs/heads/main tracks the repo; loader and REPO_RAW must use the same ref.
+local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 
 local OASIS_LIB =
