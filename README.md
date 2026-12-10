@@ -15,7 +15,7 @@ Roblox menu loader built on [OasisUI](https://github.com/Mold53/OasisUI) — pro
 loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/main/Main.lua"))()
 ```
 
-**Toggle menu:** `Right Shift`
+**Toggle menu:** `Insert`
 
 ## Files
 
