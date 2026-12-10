@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 60
+local MAIN_VERSION = 61
 local EMBEDDED_RELEASE_SHA = "5ad90e5"
 
 local OASIS_LIB =
@@ -26,7 +26,7 @@ Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
-Store.MinFruitsVersion = 41
+Store.MinFruitsVersion = 42
 Store.Unloaders = Store.Unloaders or {}
 
 function Store.RegisterUnload(name, fn)
@@ -88,14 +88,16 @@ local function tryShowWindow()
     end
 end
 
-if Store._BootInProgress == true and bootToken <= (Store._BootToken or 0) and bootToken > 0 then
+if type(Store._BootToken) == "number" and bootToken < Store._BootToken then
     warn("[SH3DOW] Older boot ignored (newer load in progress)")
     return Store.Library
 end
 
-if Store.Library or Store.CommandsBooted == true or priorBuildId ~= nil then
+if type(Store.Library) == "table" or Store.CommandsBooted == true then
     warn("[SH3DOW] Hot reload - shutting down previous session")
     Store.ShutdownAll()
+elseif Store._BootInProgress == true then
+    Store._BootInProgress = false
 end
 
 Store._BootToken = bootToken

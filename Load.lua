@@ -1,6 +1,6 @@
 -- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
 local _sha = "5ad90e5"
-local _mainVer = 60
+local _mainVer = 61
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
 if type(getgenv) == "function" then
@@ -22,13 +22,15 @@ if store._BootInProgress == true then
     waitForBoot(10)
 end
 
-if type(store.ShutdownAll) == "function" then
+if
+    type(store.ShutdownAll) == "function"
+    and (store.CommandsBooted == true or type(store.Library) == "table")
+then
     warn("[SH3DOW] Reloading (v" .. _mainVer .. ") - closing previous session...")
     pcall(store.ShutdownAll)
     task.wait(0.15)
-else
+elseif store._BootInProgress == true and not store.CommandsBooted then
     store._BootInProgress = false
-    store.CommandsBooted = false
 end
 
 if type(store.BuildId) == "string" and store.BuildId ~= "" and store.BuildId ~= _buildId then

@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 41
+local FRUITS_VERSION = 42
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/5ad90e5/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -673,6 +673,18 @@ return function(ctx)
         return collectEnabled or storeEnabled
     end
 
+    local function shortFruitName(object)
+        if not object then
+            return "fruit"
+        end
+        local name = object.Name == "Fruit" and "Fruit?" or object.Name
+        local short = string.sub(name, 1, 14)
+        if #name > 14 then
+            short ..= "..."
+        end
+        return short
+    end
+
     local function tryPickupFruit(fruit)
         if not pickupWanted() then
             fruitLog("pickup", "skipped pickupWanted=false")
@@ -1097,10 +1109,16 @@ return function(ctx)
             local skipped = shouldSkipWorldFruit(object)
             if not skipped then
                 eligible += 1
-                if hrp and dist < nearestDist then
-                    nearestDist = dist
+                if hrp then
+                    if dist < nearestDist then
+                        nearestDist = dist
+                        nearestObj = object
+                        nearestPart = part
+                    end
+                elseif not nearestObj then
                     nearestObj = object
                     nearestPart = part
+                    nearestDist = math.huge
                 end
             end
             if scanEnabled then
@@ -1614,18 +1632,6 @@ return function(ctx)
         return object, part
     end
 
-    local function shortFruitName(object)
-        if not object then
-            return "fruit"
-        end
-        local name = object.Name == "Fruit" and "Fruit" or object.Name
-        local short = string.sub(name, 1, 14)
-        if #name > 14 then
-            short ..= "..."
-        end
-        return short
-    end
-
     stopFly = function()
         flyToken += 1
         flyStatusText = nil
@@ -1673,6 +1679,15 @@ return function(ctx)
                     local part = targetPart
                     local label = targetObject.Name or "fruit"
                     pushFlyStatus("Fly: go -> " .. shortFruitName(targetObject))
+                    local hrpFly = rootPart()
+                    if hrpFly then
+                        local flyDist = (hrpFly.Position - part.Position).Magnitude
+                        if flyDist > 120 then
+                            fruitLog("fly", "stream " .. math.floor(flyDist) .. " studs")
+                            pcall(LocalPlayer.RequestStreamAroundAsync, LocalPlayer, part.Position, 2)
+                            task.wait(0.45)
+                        end
+                    end
                     local keepGoing = function()
                         return token == flyToken and flyEnabled and part.Parent ~= nil
                     end
