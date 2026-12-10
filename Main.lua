@@ -1,7 +1,8 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 27
+local MAIN_VERSION = 28
 -- Permanent loader + modules: GitHub main (jsDelivr @main can stay stale).
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/main"
+local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -19,6 +20,7 @@ if Store.CachedMainVersion ~= MAIN_VERSION then
     Store.CachedMainVersion = MAIN_VERSION
 end
 Store.FileCache = Store.FileCache or {}
+Store.BootstrapUrl = BOOTSTRAP_URL
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
 

@@ -1,8 +1,10 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 8
+local FRUITS_VERSION = 9
+local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/main/Main.lua"
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
+    local Store = ctx.Store
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local CollectionService = game:GetService("CollectionService")
@@ -595,6 +597,18 @@ return function(ctx)
         return false, "blocked"
     end
 
+    local function queueBootstrapAfterTeleport()
+        local url = (type(Store) == "table" and Store.BootstrapUrl) or DEFAULT_BOOTSTRAP
+        local chunk = string.format('loadstring(game:HttpGet("%s"))()', url)
+        local queue = queue_on_teleport
+            or (type(syn) == "table" and syn.queue_on_teleport)
+            or (type(fluxus) == "table" and fluxus.queue_on_teleport)
+        if type(queue) ~= "function" then
+            return false
+        end
+        return pcall(queue, chunk) == true
+    end
+
     local function hopToServer(manual)
         if hopping then
             return false, "busy"
@@ -608,6 +622,11 @@ return function(ctx)
         lastHopAt = os.clock()
 
         task.spawn(function()
+            local queued = queueBootstrapAfterTeleport()
+            if not queued then
+                toast("Hop", "queue_on_teleport missing — script may not reload", "Warning")
+            end
+
             local fromJob = game.JobId
             local jobId = pickServerJobId()
             toast("Hop", "Joining another server…", "Info")
