@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 49
+local MAIN_VERSION = 50
 local EMBEDDED_RELEASE_SHA = "92b4515"
 
 local OASIS_LIB =
@@ -15,9 +15,21 @@ Env.SH3DOW = Store
 _G.__SH3DOW = Store
 
 local function clearConsole()
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("DevConsoleClear")
+    end)
+    local env = if type(getgenv) == "function" then getgenv() else _G
+    local synObj = rawget(_G, "syn")
+    local flux = rawget(_G, "fluxus")
     local tries = {
         function()
             if type(rconsoleclear) == "function" then
+                rconsoleclear()
+            end
+        end,
+        function()
+            if type(rconsoleshow) == "function" and type(rconsoleclear) == "function" then
+                rconsoleshow(true)
                 rconsoleclear()
             end
         end,
@@ -32,9 +44,23 @@ local function clearConsole()
             end
         end,
         function()
-            local synObj = rawget(_G, "syn")
+            if type(env.consoleclear) == "function" then
+                env.consoleclear()
+            end
+        end,
+        function()
+            if type(env.ConsoleClear) == "function" then
+                env.ConsoleClear()
+            end
+        end,
+        function()
             if type(synObj) == "table" and type(synObj.console_clear) == "function" then
                 synObj.console_clear()
+            end
+        end,
+        function()
+            if type(flux) == "table" and type(flux.console_clear) == "function" then
+                flux.console_clear()
             end
         end,
     }
@@ -43,7 +69,18 @@ local function clearConsole()
     end
 end
 
+Store.ClearConsole = clearConsole
 clearConsole()
+task.defer(clearConsole)
+task.spawn(function()
+    local starter = game:GetService("StarterGui")
+    for _ = 1, 8 do
+        pcall(function()
+            starter:SetCore("DevConsoleClear")
+        end)
+        task.wait(0.15)
+    end
+end)
 
 local loaderSha = Env.SH3DOW_LOADER_SHA
 local RELEASE_SHA = if type(loaderSha) == "string" and loaderSha:match("^[%w]+$") then loaderSha else EMBEDDED_RELEASE_SHA
@@ -55,7 +92,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 28
+Store.MinFruitsVersion = 29
 local priorBuildId = Store.BuildId
 
 local function buildTeleportQueueSource()
@@ -68,6 +105,8 @@ if type(_S) == "table" and _S.BuildId == "%s" and type(_S.Library) == "table" th
     return
 end
 _E.SH3DOW_LOADER_SHA = "%s"
+pcall(function() game:GetService("StarterGui"):SetCore("DevConsoleClear") end)
+if type(rconsoleclear) == "function" then pcall(rconsoleclear) end
 loadstring(game:HttpGet("%s?_=" .. os.time()))()
 ]],
         BUILD_ID,
@@ -102,6 +141,7 @@ Store.QueueTeleportBootstrap = registerTeleportQueue
 
 if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.CommandsBooted == true then
     Store.BuildId = BUILD_ID
+    clearConsole()
     registerTeleportQueue()
     warn("[SH3DOW] Already loaded v" .. MAIN_VERSION .. " · " .. RELEASE_SHA .. " — skipped duplicate bootstrap")
     return Store.Library
@@ -117,7 +157,9 @@ if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
     )
 end
 
+print(string.rep("-", 48))
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
+print(string.rep("-", 48))
 
 Store.HttpBust = tostring(os.time()) .. "_" .. tostring(math.random(1, 999999))
 
