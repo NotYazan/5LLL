@@ -1,3 +1,6 @@
+-- SH3DOW Main.lua version (printed in console when loaded)
+local MAIN_VERSION = 5
+
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
 
@@ -5,8 +8,12 @@ local DISCORD = "https://discord.gg/005"
 local WEBSITE = "https://sh3dow.store/"
 
 local Env = if type(getgenv) == "function" then getgenv() else _G
-local Sh3dow = Env.SH3DOW or {}
-Env.SH3DOW = Sh3dow
+local Store = Env.SH3DOW or {}
+Env.SH3DOW = Store
+_G.__SH3DOW = Store
+Store.MainVersion = MAIN_VERSION
+
+print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
 
 local function copy(text)
     if type(setclipboard) ~= "function" then
@@ -15,20 +22,22 @@ local function copy(text)
     return pcall(setclipboard, text)
 end
 
-if Sh3dow.Library and type(Sh3dow.Library.Unload) == "function" then
-    pcall(function()
-        Sh3dow.Library:Unload()
-    end)
-end
-
-local Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
-if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
-    error("[SH3DOW] Failed to load UI")
-end
-Sh3dow.Library = Library
-
-local function notify(title, content, kind)
-    local lib = Sh3dow.Library
+local function toast(title, content, kind)
+    local s = _G.__SH3DOW
+    if not s then
+        return
+    end
+    local win = s.Window
+    if win and type(win.Notify) == "function" then
+        win:Notify({
+            Title = title,
+            Content = content,
+            Type = kind or "Info",
+            Duration = 3,
+        })
+        return
+    end
+    local lib = s.Library
     if lib and type(lib.Notify) == "function" then
         lib:Notify({
             Title = title,
@@ -39,8 +48,18 @@ local function notify(title, content, kind)
     end
 end
 
--- User omitted on purpose: OasisUI shows your Roblox display name + avatar here.
--- Settings = true: pinned Settings tab (gear) at the bottom of the sidebar.
+if Store.Library and type(Store.Library.Unload) == "function" then
+    pcall(function()
+        Store.Library:Unload()
+    end)
+end
+
+local Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
+if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
+    error("[SH3DOW] Failed to load UI")
+end
+Store.Library = Library
+
 local Window = Library:CreateWindow({
     Title = "SH3DOW",
     Subtitle = "sh3dow.store",
@@ -53,7 +72,7 @@ local Window = Library:CreateWindow({
     CloseAction = "Hide",
 })
 
-Sh3dow.Window = Window
+Store.Window = Window
 
 if Window.FavoritesEntry and Window.FavoritesEntry.Button then
     Window.FavoritesEntry.Button.Visible = false
@@ -74,9 +93,9 @@ main:Button({
     Style = "Primary",
     Callback = function()
         if copy(DISCORD) then
-            notify("Copied", "discord.gg/005", "Success")
+            toast("Copied", "discord.gg/005", "Success")
         else
-            notify("Clipboard", "Not supported in this executor", "Warning")
+            toast("Clipboard", "Not supported in this executor", "Warning")
         end
     end,
 })
@@ -87,9 +106,9 @@ main:Button({
     Style = "Primary",
     Callback = function()
         if copy(WEBSITE) then
-            notify("Copied", "sh3dow.store", "Success")
+            toast("Copied", "sh3dow.store", "Success")
         else
-            notify("Clipboard", "Not supported in this executor", "Warning")
+            toast("Clipboard", "Not supported in this executor", "Warning")
         end
     end,
 })
