@@ -8,16 +8,16 @@
 Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-local _sha = "4b72ed0"
+local _sha = "a566ea2"
 getgenv().SH3DOW_LOADER_SHA = _sha
 loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/" .. _sha .. "/Main.lua?_=" .. os.time()))()
 ```
 
-After each push, replace `4b72ed0` with the release commit (`EMBEDDED_RELEASE_SHA` / `Load.lua`). Same as `Load.lua`.
+After each push, replace `a566ea2` with the release commit (`EMBEDDED_RELEASE_SHA` / `Load.lua`). Same as `Load.lua`.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 
-One load per session: use the full loader from `Load.lua` (~120+ chars). A short saved script + an old `queue_on_teleport` can run 5LLL twice (different `release …` lines). Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
+Use **`Load.lua` from the repo** (not a shortened save): it sets `SH3DOW_LOADER_SHA`, `SH3DOW_FORCE_RELOAD`, and prints errors if `HttpGet` or `Main` fails. A ~177-char script without the commit pin often loads **cached** files and looks like “no load”. Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
 
 ## Architecture
 
