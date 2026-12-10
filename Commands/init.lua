@@ -2,18 +2,12 @@
 return function(ctx, readFile)
     local Store = ctx.Store
     Store.Commands = Store.Commands or {}
-    Store.FileCache = Store.FileCache or {}
 
-    local function cachedRead(rel)
-        if Store.FileCache[rel] then
-            return Store.FileCache[rel]
-        end
-        local body = readFile(rel)
-        Store.FileCache[rel] = body
-        return body
+    local function fetch(rel)
+        return readFile(rel)
     end
 
-    local Defs = loadstring(cachedRead("Commands/defs.lua"), "@Commands/defs.lua")()
+    local Defs = loadstring(fetch("Commands/defs.lua"), "@Commands/defs.lua")()
     if type(Defs) ~= "table" then
         error("Commands/defs.lua must return a table")
     end
@@ -106,7 +100,7 @@ return function(ctx, readFile)
 
     local function runOne(folderName)
         local rel = commandPath(folderName)
-        local src = cachedRead(rel)
+        local src = fetch(rel)
         local run = loadstring(src, "@" .. rel)()
         if type(run) ~= "function" then
             error("must return function(ctx)")

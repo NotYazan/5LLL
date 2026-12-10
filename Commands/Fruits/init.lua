@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 11
+local FRUITS_VERSION = 12
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -601,7 +601,7 @@ return function(ctx)
 
     local function queueBootstrapAfterTeleport()
         local url = (type(Store) == "table" and Store.BootstrapUrl) or DEFAULT_BOOTSTRAP
-        local chunk = string.format('loadstring(game:HttpGet("%s"))()', url)
+        local chunk = string.format('loadstring(game:HttpGet("%s?_=" .. os.time()))()', url)
         local queue = queue_on_teleport
             or (type(syn) == "table" and syn.queue_on_teleport)
             or (type(fluxus) == "table" and fluxus.queue_on_teleport)

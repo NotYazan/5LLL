@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 30
+local MAIN_VERSION = 31
 -- Use refs/heads/main — raw .../main/... can serve a stale cached file on CDN.
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
@@ -22,19 +22,16 @@ Store.BootstrapUrl = BOOTSTRAP_URL
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
 
 local function readFile(relativePath)
-    if Store.FileCache[relativePath] then
-        return Store.FileCache[relativePath]
-    end
-
-    -- Always GitHub (stale workspace/readfile copies were loading old Commands).
     local url = REPO_RAW
         .. "/"
         .. relativePath:gsub(" ", "%%20")
         .. "?mv="
         .. tostring(MAIN_VERSION)
-    local body = game:HttpGet(url)
-    Store.FileCache[relativePath] = body
-    return body
+        .. "&_="
+        .. tostring(os.time())
+        .. "_"
+        .. tostring(math.random(1, 999999))
+    return game:HttpGet(url)
 end
 
 local function copy(text)
