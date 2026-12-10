@@ -17,7 +17,7 @@ After each push, replace `4955756` with the latest commit (`Load.lua` / `EMBEDDE
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 
-Use **only one** loader (`Load.lua` from the repo). Remove old ~110-char saves — they stack Main many times.
+Use **only one** loader (`Load.lua` from the repo). **Delete every ~110-char saved script** in your executor; running them with Load causes `Main bootstrap already running` and broken hops.
 
 Use **`Load.lua` from the repo** (not a shortened save): it sets `SH3DOW_LOADER_SHA`, `SH3DOW_FORCE_RELOAD`, and prints errors if `HttpGet` or `Main` fails. A ~177-char script without the commit pin often loads **cached** files and looks like “no load”. Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
 

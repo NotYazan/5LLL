@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 37
+local FRUITS_VERSION = 38
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/4955756/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -53,6 +53,7 @@ return function(ctx)
     local emptyStreak = 0
     local hopping = false
     local lastHopAt = 0
+    local lastHopBlockedAt = 0
     local watchedJobId = game.JobId
     local lastScanObject = nil
     local lastScanPart = nil
@@ -949,6 +950,7 @@ return function(ctx)
     local function scanOnce(showMarkers)
         local host = showMarkers and getEspHost() or nil
         local espSeen = showMarkers and {} or nil
+        local seen = {}
         local ground = 0
         local eligible = 0
         local nearestObj
@@ -957,6 +959,9 @@ return function(ctx)
         local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
         forEachGroundFruit(function(object)
+            if typeof(object) ~= "Instance" then
+                return
+            end
             if seen[object] then
                 return
             end
@@ -1797,7 +1802,9 @@ return function(ctx)
         if type(Store.QueueTeleportBootstrap) == "function" then
             return Store.QueueTeleportBootstrap() == true
         end
-        local url = (type(Store) == "table" and Store.BootstrapUrl) or DEFAULT_BOOTSTRAP
+        local url = (type(Store) == "table" and Store.LoaderUrl)
+            or (type(Store) == "table" and Store.BootstrapUrl)
+            or DEFAULT_BOOTSTRAP
         local chunk = string.format('loadstring(game:HttpGet("%s?_=" .. os.time()))()', url)
         local queue = queue_on_teleport
             or (type(syn) == "table" and syn.queue_on_teleport)
@@ -1845,7 +1852,12 @@ return function(ctx)
             end
 
             hopping = false
-            fruitLog("hop", "blocked ok=" .. tostring(ok) .. " mode=" .. tostring(mode))
+            emptyStreak = 0
+            lastHopBlockedAt = os.clock()
+            fruitLog(
+                "hop",
+                "blocked ok=" .. tostring(ok) .. " mode=" .. tostring(mode) .. " backoff=" .. HOP_COOLDOWN * 2
+            )
             if flyEnabled then
                 startFlyWorker()
             end
@@ -1914,7 +1926,15 @@ return function(ctx)
                     toast("Fruit scan", count .. " on the map", "Info")
                 end
 
-                if scanEnabled and hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
+                local hopBackoff = os.clock() - lastHopBlockedAt < HOP_COOLDOWN * 2
+                if
+                    scanEnabled
+                    and hopWhenEmpty
+                    and count == 0
+                    and emptyStreak >= EMPTY_SCANS_BEFORE_HOP
+                    and not hopping
+                    and not hopBackoff
+                then
                     fruitLog("hop", "auto empty streak=" .. emptyStreak)
                     setStatus3("Hop", "Map empty", "Joining...")
                     hopToServer(false)

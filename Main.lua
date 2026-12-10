@@ -19,12 +19,14 @@ local RELEASE_SHA = if type(loaderSha) == "string" and loaderSha:match("^[%w]+$"
 local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
+local LOADER_URL = REPO_RAW .. "/Load.lua"
 Store.MainVersion = MAIN_VERSION
 Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 37
+Store.LoaderUrl = LOADER_URL
+Store.MinFruitsVersion = 38
 local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then
@@ -61,7 +63,7 @@ local function tryShowWindow()
 end
 
 local function buildTeleportQueueSource()
-    local url = BOOTSTRAP_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
+    local url = LOADER_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
     return string.format(
         [[
 local _E = _G
