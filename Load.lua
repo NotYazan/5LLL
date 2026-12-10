@@ -1,9 +1,10 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "8ff01f8" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
+local PIN = "2e67a38" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
 
 --<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1
 local Release = {
+
     Repo = "NotYazan/5LLL",
     MainVersion = 64,
     MinFruitsVersion = 43,
