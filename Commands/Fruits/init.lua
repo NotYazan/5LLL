@@ -1,6 +1,6 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
 local FRUITS_VERSION = 28
-local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/2f2d8de/Main.lua"
+local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/92b4515/Main.lua"
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
