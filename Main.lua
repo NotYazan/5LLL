@@ -1,5 +1,5 @@
 -- SH3DOW Main.lua version (printed in console when loaded)
-local MAIN_VERSION = 10
+local MAIN_VERSION = 11
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -108,7 +108,7 @@ local function layoutBottomSidebar(win)
     end
 
     -- Profile + divider + Settings needs more than OasisUI's default 94px.
-    local bottomHeight = 112
+    local bottomHeight = 132
     if win.UserCard and win.Interface.ShowUser ~= false then
         bottom.Size = UDim2.new(1, 0, 0, bottomHeight)
         if win.TabList then

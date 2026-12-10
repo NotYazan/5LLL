@@ -1,5 +1,5 @@
 -- SH3DOW loader: local file first (Solara workspace), then CDN by commit (no cache).
-local SHA = "d6c86be4c4550f3258e691fc8305f6bc615f4edd"
+local SHA = "092323cc6190a62cbdc1a10081c0972dae334e9d"
 local PATHS = {
     "SH3DOW/Main.lua",
     "workspace/SH3DOW/Main.lua",
