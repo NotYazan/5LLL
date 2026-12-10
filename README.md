@@ -8,12 +8,12 @@
 Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-local _sha = "1e9f1ed"
+local _sha = "13f5409"
 getgenv().SH3DOW_LOADER_SHA = _sha
 loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/" .. _sha .. "/Main.lua?_=" .. os.time()))()
 ```
 
-After each push, replace `1e9f1ed` with the release commit (see `Main.lua` → `RELEASE_SHA`). Same as `Load.lua`.
+After each push, replace `13f5409` with the release commit (`EMBEDDED_RELEASE_SHA` / `Load.lua`). Same as `Load.lua`.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 
