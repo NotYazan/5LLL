@@ -1,7 +1,7 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
 local MAIN_VERSION = 42
 -- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
-local RELEASE_SHA = "efe0623"
+local RELEASE_SHA = "c62b530"
 local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
