@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 24
+local FRUITS_VERSION = 25
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/8b25e5a/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -368,20 +368,26 @@ return function(ctx)
         end
     end
 
-    local function formatScanStatus(count, secondsLeft)
-        local msg = string.format(
-            "Fruits on map: %d\nNext scan in %ds",
-            count,
-            math.max(0, secondsLeft)
-        )
-        if hopWhenEmpty then
-            msg ..= string.format(
-                "\nHop when empty: %d/%d empty scans",
-                emptyStreak,
-                EMPTY_SCANS_BEFORE_HOP
-            )
+    local function hopStatusWord()
+        if not hopWhenEmpty then
+            return "off"
         end
-        return msg
+        return string.format("%d/%d", emptyStreak, EMPTY_SCANS_BEFORE_HOP)
+    end
+
+    -- Three lines always — stops OasisUI Paragraph auto-height jumping.
+    local function setStatus3(line1, line2, line3)
+        local body = string.format("%s\n%s\n%s", line1 or "—", line2 or "—", line3 or "—")
+        setStatus(body)
+    end
+
+    local function formatScanStatus(count, secondsLeft)
+        return string.format(
+            "Map: %d\nNext: %ds\nHop: %s",
+            count,
+            math.max(0, secondsLeft),
+            hopStatusWord()
+        )
     end
 
     local function setScanCountdown(count, secondsLeft)
@@ -598,11 +604,15 @@ return function(ctx)
                     stuckSteps = 0
                     lastPos = hrp.Position
                     if not targetPart then
-                        setStatus("Fly: no fruit on map — retrying…")
+                        setStatus3("Fly", "No fruit", "Retry…")
                         task.wait(0.5)
                     else
                         local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
-                        setStatus("Flying to: " .. name)
+                        local short = string.sub(name, 1, 14)
+                        if #name > 14 then
+                            short ..= "…"
+                        end
+                        setStatus3("Fly", short, hopStatusWord())
                     end
                 end
 
@@ -621,7 +631,7 @@ return function(ctx)
                                 targetObject = nil
                                 targetPart = nil
                                 stuckSteps = 0
-                                setStatus("Fly: retargeting (stuck)…")
+                                setStatus3("Fly", "Stuck", "Retarget")
                             end
                         else
                             stuckSteps = 0
@@ -869,7 +879,7 @@ return function(ctx)
         end
 
         hopping = true
-        setStatus("Looking for a server…")
+        setStatus3("Hop", "Finding server", "…")
         lastHopAt = os.clock()
 
         task.spawn(function()
@@ -894,11 +904,11 @@ return function(ctx)
 
             hopping = false
             if ok and mode == "prompt" then
-                setStatus("Confirm the Roblox teleport popup.")
+                setStatus3("Hop", "Confirm popup", hopStatusWord())
                 return
             end
 
-            setStatus("Hop blocked (773 / token). Game must allow teleport.")
+            setStatus3("Hop blocked", "Use game list", hopStatusWord())
             toast(
                 "Hop",
                 "Blox Fruits blocks script teleports. Use in-game server list or another hop method.",
@@ -950,7 +960,7 @@ return function(ctx)
                 end
 
                 if hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
-                    setStatus("No fruits — changing server…")
+                    setStatus3("Hop", "Map empty", "Joining…")
                     hopToServer(false)
                 end
 
@@ -969,19 +979,19 @@ return function(ctx)
     print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " · ok")
 
     local tab = Window:Tab({ Title = "Fruits", Icon = "map-pin" })
-    local main = tab:Section({ Title = "Map scan", Side = "Left" })
+    local main = tab:Section({ Title = "Scan", Side = "Left" })
     local server = tab:Section({ Title = "Server", Side = "Right" })
 
     statusParagraph = main:Paragraph({
         Title = "Status",
-        Content = "Off — enable scan to count fruits.\nFull client cleanup when disabled.",
+        Content = "Map: —\nNext: —\nHop: —",
         Icon = "radar",
     })
 
     main:Toggle({
-        Title = "Fruit scan",
+        Title = "Scan",
         Flag = "sh3dow_fruits_scan",
-        Content = "Counts dropped fruits every " .. SCAN_SECONDS .. "s. Clears old markers each pass.",
+        Tooltip = "Count fruits every " .. SCAN_SECONDS .. "s",
         Default = scanEnabled,
         Callback = function(on)
             scanEnabled = on
@@ -996,11 +1006,11 @@ return function(ctx)
                     sweepAll()
                     emptyStreak = 0
                     hopping = false
-                    setStatus("Off — markers and scan cache cleared.")
+                    setStatus3("Off", "Cleared", hopStatusWord())
                     toast("Fruits", "Stopped and cleared", "Info")
                 else
                     clearMarkersOnly()
-                    setStatus("Scan off — hop when empty still running.")
+                    setStatus3("Scan off", "Hop on", hopStatusWord())
                     toast("Fruits", "Scan off (auto hop still on)", "Info")
                 end
             end
@@ -1010,9 +1020,9 @@ return function(ctx)
     })
 
     main:Toggle({
-        Title = "Show markers",
+        Title = "Markers",
         Flag = "sh3dow_fruits_markers",
-        Content = "Light labels on fruits (cleared every scan).",
+        Tooltip = "ESP labels on fruits",
         Default = markersOn,
         Callback = function(on)
             markersOn = on
@@ -1024,9 +1034,9 @@ return function(ctx)
     })
 
     main:Toggle({
-        Title = "Fly to fruit",
+        Title = "Fly",
         Flag = "sh3dow_fruits_fly",
-        Content = "Noclip fly to nearest fruit (through walls). Retargets if stuck.",
+        Tooltip = "Noclip to nearest fruit",
         Default = flyEnabled,
         Callback = function(on)
             flyEnabled = on
@@ -1042,12 +1052,12 @@ return function(ctx)
     })
 
     main:Button({
-        Title = "Clear now",
+        Title = "Clear",
         Icon = "trash-2",
         Style = "Secondary",
         Callback = function()
             sweepVisuals()
-            setStatus("Cleared client fruit markers.")
+            setStatus3("Cleared", "Markers", hopStatusWord())
             toast("Fruits", "Cleared", "Success")
         end,
     })
@@ -1069,13 +1079,13 @@ return function(ctx)
     })
 
     server:Toggle({
-        Title = "Hop if empty",
+        Title = "Auto hop",
         Flag = "sh3dow_fruits_hop_empty",
-        Content = "After "
+        Tooltip = "Hop if "
             .. EMPTY_SCANS_BEFORE_HOP
-            .. " checks with 0 fruits (~"
+            .. " scans find 0 fruits (~"
             .. (EMPTY_SCANS_BEFORE_HOP * SCAN_SECONDS)
-            .. "s), joins another server.",
+            .. "s)",
         Default = hopWhenEmpty,
         Callback = function(on)
             hopWhenEmpty = on == true
@@ -1083,14 +1093,14 @@ return function(ctx)
             watchedJobId = game.JobId
             if hopWhenEmpty then
                 toast("Hop", "Auto hop on", "Success")
-                setStatus("Hop when empty: scanning…")
+                setStatus3("Hop on", "Scanning", "0/" .. tostring(EMPTY_SCANS_BEFORE_HOP))
                 ensureWorker()
             else
                 toast("Hop", "Auto hop off", "Info")
                 if not scanEnabled then
                     stopWorker()
                     hopping = false
-                    setStatus("Auto hop off.")
+                    setStatus3("Hop off", hopStatusWord(), "—")
                 else
                     ensureWorker()
                 end
@@ -1107,7 +1117,7 @@ return function(ctx)
             startFlyWorker()
         end
         if scanEnabled or hopWhenEmpty or flyEnabled or markersOn then
-            setStatus("Restored your last Fruits settings.")
+            setStatus3("Ready", "Restored", hopStatusWord())
         end
     end)
 end
