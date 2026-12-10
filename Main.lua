@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 57
+local MAIN_VERSION = 58
 local EMBEDDED_RELEASE_SHA = "7a1e26e"
 
 local OASIS_LIB =
@@ -29,8 +29,21 @@ local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then
     Env.SH3DOW_FORCE_RELOAD = false
-    Store.CommandsBooted = false
-    priorBuildId = nil
+    if priorBuildId ~= BUILD_ID then
+        Store.CommandsBooted = false
+        priorBuildId = nil
+    elseif type(Store.Library) == "table" and type(Store.Library.Unload) == "function" then
+        pcall(function()
+            Store.Library:Unload()
+        end)
+        Store.CommandsBooted = false
+        priorBuildId = nil
+    end
+end
+
+if Store._BootInProgress == true then
+    warn("[SH3DOW] Main bootstrap already running — ignored extra execute")
+    return Store.Library
 end
 
 local function tryShowWindow()
@@ -51,13 +64,19 @@ local function buildTeleportQueueSource()
     local url = BOOTSTRAP_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
     return string.format(
         [[
-local _E = if type(getgenv) == "function" then getgenv() else _G
+local _E = _G
+if type(getgenv) == "function" then _E = getgenv() end
 local _S = _E.SH3DOW
-if type(_S) == "table" and _S.BuildId == "%s" and type(_S.Library) == "table" then
+if type(_S) == "table" and _S.BuildId == "%s" and type(_S.Library) == "table" and _S.CommandsBooted == true then
+    return
+end
+if type(_S) == "table" and _S._BootInProgress == true then
     return
 end
 _E.SH3DOW_LOADER_SHA = "%s"
-loadstring(game:HttpGet("%s?_=" .. os.time()))()
+pcall(function()
+    loadstring(game:HttpGet("%s?_=" .. os.time()))()
+end)
 ]],
         BUILD_ID,
         RELEASE_SHA,
@@ -103,9 +122,14 @@ if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.Command
     return Store.Library
 end
 
+Store._BootInProgress = true
 Store.BuildId = BUILD_ID
 Store.CommandsBooted = false
 Store.Commands = {}
+
+local function endBoot()
+    Store._BootInProgress = false
+end
 
 if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
     warn(
@@ -199,9 +223,13 @@ if Store.Library and type(Store.Library.Unload) == "function" then
     end)
 end
 
-local Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
-if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
-    error("[SH3DOW] Failed to load UI")
+local Library
+local okUi, uiErr = pcall(function()
+    Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
+end)
+if not okUi or type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
+    endBoot()
+    error("[SH3DOW] Failed to load UI: " .. tostring(uiErr))
 end
 Store.Library = Library
 
@@ -302,10 +330,17 @@ local ctx = {
     toast = toast,
 }
 
-local boot = loadstring(readFile("Commands/init.lua"), "@Commands/init.lua")()
-boot(ctx, readFile)
+local okCmd, cmdErr = pcall(function()
+    local boot = loadstring(readFile("Commands/init.lua"), "@Commands/init.lua")()
+    boot(ctx, readFile)
+end)
+if not okCmd then
+    endBoot()
+    error("[SH3DOW] Commands failed: " .. tostring(cmdErr))
+end
 
 registerTeleportQueue()
+endBoot()
 
 task.defer(function()
     layoutBottomSidebar(Window)
