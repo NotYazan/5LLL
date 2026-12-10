@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 23
+local FRUITS_VERSION = 24
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/13f5409/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -97,6 +97,7 @@ return function(ctx)
     local startFlyWorker
     local startWorker
     local ensureWorker
+    local workerNeeded
 
     local function stashRoots()
         local roots = { workspace }
@@ -908,7 +909,7 @@ return function(ctx)
         return true
     end
 
-    local function workerNeeded()
+    workerNeeded = function()
         return scanEnabled or hopWhenEmpty
     end
 
@@ -958,7 +959,7 @@ return function(ctx)
         end)
     end
 
-    if type(startWorker) ~= "function" or type(ensureWorker) ~= "function" then
+    if type(startWorker) ~= "function" or type(ensureWorker) ~= "function" or type(workerNeeded) ~= "function" then
         error("[SH3DOW] Fruits worker bindings failed to load")
     end
     if type(startFlyWorker) ~= "function" or type(stopFly) ~= "function" then
