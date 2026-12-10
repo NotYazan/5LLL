@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 22
+local FRUITS_VERSION = 23
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/c62b530/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -10,6 +10,7 @@ return function(ctx)
     local CollectionService = game:GetService("CollectionService")
     local HttpService = game:GetService("HttpService")
     local TeleportService = game:GetService("TeleportService")
+    local RunService = game:GetService("RunService")
     local LocalPlayer = Players.LocalPlayer
 
     local SCAN_SECONDS = 10
@@ -25,11 +26,14 @@ return function(ctx)
     local FLY_FIND_EVERY = 1.2
     local FLY_ARRIVE = 7
     local FLY_STUCK_STEPS = 25
+    local FLY_MIN_CRUISE_Y = 14
 
     local loopToken = 0
     local flyToken = 0
     local flyEnabled = false
     local flyConn = nil
+    local flyStabilizeConn = nil
+    local flyCruiseY = nil
     local statusParagraph
     local lastCount = -1
     local scanEnabled = false
@@ -447,6 +451,47 @@ return function(ctx)
         end
     end
 
+    local function disconnectFlyStabilize()
+        if flyStabilizeConn then
+            pcall(function()
+                flyStabilizeConn:Disconnect()
+            end)
+            flyStabilizeConn = nil
+        end
+    end
+
+    local function holdFlyAltitude(hrp, cruiseY)
+        if not hrp or type(cruiseY) ~= "number" then
+            return
+        end
+        setFlyNoclip(true)
+        local p = hrp.Position
+        if math.abs(p.Y - cruiseY) > 0.02 then
+            hrp.CFrame = hrp.CFrame + Vector3.new(0, cruiseY - p.Y, 0)
+        end
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+    end
+
+    local function startFlyStabilize(token)
+        disconnectFlyStabilize()
+        flyStabilizeConn = RunService.Heartbeat:Connect(function()
+            if token ~= flyToken or not flyEnabled then
+                return
+            end
+            local char = LocalPlayer.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum and not hum.PlatformStand then
+                hum.PlatformStand = true
+            end
+            local cruiseY = flyCruiseY
+            local hrp = rootPart()
+            if hrp and cruiseY then
+                holdFlyAltitude(hrp, cruiseY)
+            end
+        end)
+    end
+
     local function findNearestFruitFast()
         local hrp = rootPart()
         if not hrp then
@@ -489,6 +534,8 @@ return function(ctx)
     stopFly = function()
         flyToken += 1
         disconnectFlyConn()
+        disconnectFlyStabilize()
+        flyCruiseY = nil
         setFlyPhysics(false)
     end
 
@@ -498,19 +545,22 @@ return function(ctx)
         if not hrp or not hum then
             return false, 0
         end
+        local cruiseY = flyCruiseY or hrp.Position.Y
         setFlyNoclip(true)
-        local delta = worldPos - hrp.Position
-        local dist = delta.Magnitude
-        if dist <= FLY_ARRIVE or dist < 0.05 then
-            return true, dist
+        local p = hrp.Position
+        local flatDelta = Vector3.new(worldPos.X - p.X, 0, worldPos.Z - p.Z)
+        local hDist = flatDelta.Magnitude
+        if hDist <= FLY_ARRIVE or hDist < 0.05 then
+            holdFlyAltitude(hrp, cruiseY)
+            return true, hDist
         end
-        local move = math.min(dist, FLY_MAX_STEP, FLY_SPEED * FLY_STEP_WAIT)
-        local look = delta.Unit
-        local nextPos = hrp.Position + look * move
-        hrp.CFrame = CFrame.new(nextPos, nextPos + look)
+        local move = math.min(hDist, FLY_MAX_STEP, FLY_SPEED * FLY_STEP_WAIT)
+        local dir = flatDelta.Unit
+        local nextPos = Vector3.new(p.X + dir.X * move, cruiseY, p.Z + dir.Z * move)
+        hrp.CFrame = CFrame.new(nextPos, nextPos + dir)
         hrp.AssemblyLinearVelocity = Vector3.zero
         hrp.AssemblyAngularVelocity = Vector3.zero
-        return false, dist
+        return false, hDist
     end
 
     startFlyWorker = function()
@@ -526,6 +576,9 @@ return function(ctx)
         end
         task.spawn(function()
             setFlyPhysics(true)
+            local hrpStart = rootPart()
+            flyCruiseY = hrpStart and math.max(hrpStart.Position.Y, FLY_MIN_CRUISE_Y) or FLY_MIN_CRUISE_Y
+            startFlyStabilize(token)
             local targetObject
             local targetPart
             local nextFind = 0
@@ -553,7 +606,7 @@ return function(ctx)
                 end
 
                 if targetPart and targetPart.Parent then
-                    local goal = targetPart.Position + Vector3.new(0, 3, 0)
+                    local goal = targetPart.Position
                     local arrived, dist = flyStepToward(goal)
                     if arrived then
                         toast("Fly", "Arrived at fruit", "Success")
@@ -578,11 +631,14 @@ return function(ctx)
                 else
                     targetObject = nil
                     targetPart = nil
+                    holdFlyAltitude(hrp, flyCruiseY)
                     task.wait(0.15)
                 end
                 end
             end
             disconnectFlyConn()
+            disconnectFlyStabilize()
+            flyCruiseY = nil
             setFlyPhysics(false)
         end)
     end
