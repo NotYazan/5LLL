@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/e64dee8/Main.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/f43c101/Main.lua?_=" .. os.time()))()
