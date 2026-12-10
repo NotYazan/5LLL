@@ -15,7 +15,13 @@ Same line is in `Load.lua`.
 
 **Menu key:** `Insert`
 
+## Commands (features)
+
+Each feature lives in `Commands/FeatureName/init.lua`. Listed in `Commands/manifest.lua`. Commands never import each other; `Main.lua` loads each with `pcall`.
+
+**Note:** Tag `@stable` is frozen until you request an update. New command layout is on `main` until `stable` is moved.
+
 ## Update policy
 
 - `stable` = production loader (frozen).
-- `main` branch = optional experiments; do not use for daily play unless testing.
+- `main` = development; use `@main` only when testing.

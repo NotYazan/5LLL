@@ -1,11 +1,8 @@
--- SH3DOW Main.lua version (printed in console when loaded)
-local MAIN_VERSION = 11
-
+-- SH3DOW bootstrap only: OasisUI shell + load Commands from manifest.
+local MAIN_VERSION = 12
+local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable"
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
-
-local DISCORD = "https://discord.gg/005"
-local WEBSITE = "https://sh3dow.store/"
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -17,6 +14,17 @@ _G.__SH3DOW = Store
 Store.MainVersion = MAIN_VERSION
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
+
+local function readFile(relativePath)
+    if readfile and isfile and isfile(relativePath) then
+        local ok, body = pcall(readfile, relativePath)
+        if ok and type(body) == "string" then
+            return body
+        end
+    end
+    local url = STABLE_BASE .. "/" .. relativePath:gsub(" ", "%%20")
+    return game:HttpGet(url)
+end
 
 local function copy(text)
     if type(setclipboard) ~= "function" then
@@ -70,7 +78,6 @@ local function layoutBottomSidebar(win)
         return
     end
 
-    -- OasisUI default: Settings=1, profile=2. We want profile, divider, Settings.
     if win.UserCard then
         win.UserCard.LayoutOrder = 1
     end
@@ -107,7 +114,6 @@ local function layoutBottomSidebar(win)
         })
     end
 
-    -- Profile + divider + Settings needs more than OasisUI's default 94px.
     local bottomHeight = 132
     if win.UserCard and win.Interface.ShowUser ~= false then
         bottom.Size = UDim2.new(1, 0, 0, bottomHeight)
@@ -140,12 +146,10 @@ local Window = Library:CreateWindow({
 
 Store.Window = Window
 
--- Fix cramped sidebar: saved compact mode squishes labels and the profile card.
 Window.Interface.Compact = false
 Window:SetCompact(false, true)
 Window:SetFitScreen(true)
 Window:SetScale(1)
-
 layoutBottomSidebar(Window)
 
 local fe = Window.FavoritesEntry
@@ -154,40 +158,38 @@ if fe and fe.Button then
     fe.Button.Size = UDim2.new(1, 0, 0, 0)
 end
 
-local home = Window:Tab({ Title = "Home", Icon = "house" })
-local main = home:Section({ Title = "SH3DOW", Side = "Left" })
+local ctx = {
+    Window = Window,
+    Library = Library,
+    Store = Store,
+    copy = copy,
+    toast = toast,
+}
 
-main:Paragraph({
-    Title = "Welcome",
-    Content = "Press Insert to toggle this menu.\nDiscord: discord.gg/005\nWebsite: sh3dow.store",
-    Icon = "info",
-})
+local function loadCommands()
+    local manifestSrc = readFile("Commands/manifest.lua")
+    local manifest = loadstring(manifestSrc, "@Commands/manifest.lua")()
+    if type(manifest) ~= "table" then
+        error("[SH3DOW] Commands/manifest.lua must return a table")
+    end
 
-main:Button({
-    Title = "Copy Discord invite",
-    Icon = "message-circle",
-    Style = "Primary",
-    Callback = function()
-        if copy(DISCORD) then
-            toast("Copied", "discord.gg/005", "Success")
-        else
-            toast("Clipboard", "Not supported in this executor", "Warning")
+    for _, name in ipairs(manifest) do
+        local rel = "Commands/" .. name .. "/init.lua"
+        local ok, err = pcall(function()
+            local src = readFile(rel)
+            local run = loadstring(src, "@" .. rel)()
+            if type(run) ~= "function" then
+                error("must return function(ctx)")
+            end
+            run(ctx)
+        end)
+        if not ok then
+            warn("[SH3DOW] Command failed:", name, err)
         end
-    end,
-})
+    end
+end
 
-main:Button({
-    Title = "Copy website link",
-    Icon = "globe",
-    Style = "Primary",
-    Callback = function()
-        if copy(WEBSITE) then
-            toast("Copied", "sh3dow.store", "Success")
-        else
-            toast("Clipboard", "Not supported in this executor", "Warning")
-        end
-    end,
-})
+loadCommands()
 
 task.defer(function()
     layoutBottomSidebar(Window)
