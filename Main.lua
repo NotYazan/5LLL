@@ -1,46 +1,33 @@
---[[
-  OasisUI من GitHub (Solara v3 أو أي executor فيه HttpGet + loadstring).
+local OASIS_LIB =
+    "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
+local LOGO =
+    "https://cdn.discordapp.com/icons/137403193473630208/d5a6def1c8ecf95deab24537986d3923.webp?size=80&quality=lossless"
 
-  المكتبة من مستودعك على GitHub (فرع main).
-]]
-
-local OASIS_URL = "https://raw.githubusercontent.com/NotYazan/5LLL/main/OasisUI.lua"
-
-local body = game:HttpGet(OASIS_URL)
-if not body or body == "" then
-    error("[Main] فشل تحميل OasisUI من GitHub. تحقق من الإنترنت أو الرابط.")
-end
-
-local OasisUI = loadstring(body, "@OasisUI-GitHub")()
+local OasisUI = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
 if type(OasisUI) ~= "table" or type(OasisUI.CreateWindow) ~= "function" then
-    error("[Main] OasisUI لم يُحمّل بشكل صحيح.")
+    error("[SH3DOW] OasisUI failed to load")
 end
 
 local Window = OasisUI:CreateWindow({
-    Title = "سكربتي",
-    Subtitle = "5LLL · v" .. tostring(OasisUI.Version),
-    Icon = "sparkles",
-    Folder = "MyScript",
-    Theme = "Sapphire",
+    Title = "SH3DOW",
+    Subtitle = "v" .. tostring(OasisUI.Version),
+    Icon = "ghost",
+    Folder = "SH3DOW",
+    Tags = { "Sh3dow" },
+    Theme = "Midnight",
     ToggleKey = Enum.KeyCode.RightShift,
+    User = {
+        Name = "Sh3dow",
+        Subtitle = "SH3DOW",
+        Avatar = LOGO,
+    },
 })
 
-local Tab = Window:Tab({ Title = "رئيسي", Icon = "house" })
-local Section = Tab:Section({ Title = "خيارات", Side = "Left" })
-
-Section:Toggle({
-    Title = "مثال",
-    Default = false,
-    Callback = function(on)
-        print("[OasisUI] Toggle:", on)
-    end,
-})
-
-OasisUI:Notify({
-    Title = "تم",
-    Content = "OasisUI من NotYazan/5LLL",
-    Type = "Success",
-    Duration = 3,
+local Tab = Window:Tab({ Title = "Home", Icon = "house" })
+Tab:Section({ Title = "Welcome", Side = "Left" }):Paragraph({
+    Title = "SH3DOW",
+    Content = "Menu by Sh3dow. Add your features here.",
+    Icon = "info",
 })
 
 return OasisUI
