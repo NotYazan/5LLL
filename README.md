@@ -6,6 +6,9 @@
 
 Roblox menu loader built on [OasisUI](https://github.com/Mold53/OasisUI) — project branding and scripts **© Sh3dow**. All rights reserved.
 
+- **Discord:** [discord.gg/005](https://discord.gg/005)
+- **Website:** [sh3dow.store](https://sh3dow.store/)
+
 ## Load (Solara v3 / any executor)
 
 ```lua
