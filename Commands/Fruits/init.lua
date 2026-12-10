@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 10
+local FRUITS_VERSION = 11
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -274,6 +274,8 @@ return function(ctx)
         return nearest, nearestDist
     end
 
+    local startFlyWorker
+
     local function scanOnce(showMarkers)
         if showMarkers then
             clearMarkersOnly()
@@ -350,7 +352,7 @@ return function(ctx)
         return false
     end
 
-    local function startFlyWorker()
+    startFlyWorker = function()
         stopFly()
         local token = flyToken
         task.spawn(function()

@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 29
+local MAIN_VERSION = 30
 -- Use refs/heads/main — raw .../main/... can serve a stale cached file on CDN.
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
@@ -26,21 +26,7 @@ local function readFile(relativePath)
         return Store.FileCache[relativePath]
     end
 
-    -- 5LLL only: local file in this tree, else GitHub CDN (no other project folders).
-    local tries = { relativePath }
-
-    if readfile and isfile then
-        for _, path in ipairs(tries) do
-            if isfile(path) then
-                local ok, body = pcall(readfile, path)
-                if ok and type(body) == "string" then
-                    Store.FileCache[relativePath] = body
-                    return body
-                end
-            end
-        end
-    end
-
+    -- Always GitHub (stale workspace/readfile copies were loading old Commands).
     local url = REPO_RAW
         .. "/"
         .. relativePath:gsub(" ", "%%20")
