@@ -3,29 +3,41 @@
 - **Discord:** [discord.gg/005](https://discord.gg/005)
 - **Website:** [sh3dow.store](https://sh3dow.store/)
 
-## Load
+## Load (customers)
 
-Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
+**One entry only:** `Load.lua` at a pinned git commit. Never save or share a shortened `Main.lua` script.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/afdb66c/Load.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/PIN/Load.lua?_=" .. os.time()))()
 ```
 
-Or copy the full `Load.lua` from the repo (do **not** use `local x = if ...` — some executors error with `Expected identifier, got '{'`).
+Replace `PIN` with the value of `local PIN` inside that commit’s `Load.lua` (same commit as the URL path).
 
-Replace `PIN_SHA` with the commit in `Load.lua` `local _sha` (must match the URL path). Never use `Main.lua` in the executor — hop reloads **the same** `Load.lua` commit only.
+Console must show: `Load <PIN> | Main v…` then `Main.lua v… | release <PIN>` — same pin before and after server hop.
 
-**Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
+Roblox console noise (`Invalid entry`, `Cloud instance`, NPC `Humanoid` errors) is from **Blox Fruits**, not SH3DOW.
 
-Use **only one** loader (`Load.lua` from the repo). **Delete every ~110-char saved script** in your executor; running them with Load causes `Main bootstrap already running` and broken hops.
+**Menu key:** `Insert`
 
-Use **`Load.lua` from the repo** (not a shortened save): it sets `SH3DOW_LOADER_SHA`, `SH3DOW_FORCE_RELOAD`, and prints errors if `HttpGet` or `Main` fails. A ~177-char script without the commit pin often loads **cached** files and looks like “no load”. Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
+## Release workflow (you)
+
+| Step | Action |
+|------|--------|
+| 1 | Bump `Release.lua` (`MainVersion`, `MinFruitsVersion` if needed) and module versions (e.g. `FRUITS_VERSION`). |
+| 2 | Commit feature changes on `main`. |
+| 3 | `powershell -File tools/Set-Pin.ps1` → sets `Load.lua` `PIN` to current `git` HEAD. |
+| 4 | Update README loader URL `PIN`, commit **Pin release**, `git push`. |
+| 5 | Give customers **only** the new `Load.lua` URL. |
+
+**Single source of truth:** `Release.lua` (versions) + `Load.lua` `PIN` (git commit for all HTTP files). `Main.lua` and commands load only through `Load.lua`.
 
 ## Architecture
 
 | File | Role |
 |------|------|
-| `Main.lua` | OasisUI shell only |
+| `Release.lua` | Product versions manifest |
+| `Load.lua` | Only executor entry; fetches `Release` + `Main` |
+| `Main.lua` | OasisUI shell; `readFile` pulls modules from same `PIN` |
 | `Commands/init.lua` | Loads commands from `Commands/defs.lua` |
 | `Commands/<Name>/init.lua` | One isolated feature |
 

@@ -1,6 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 63
-local EMBEDDED_RELEASE_SHA = "68ac950"
+-- Versions: Release.lua (loaded by Load.lua into Store.Release). Do not run this file directly.
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -14,19 +13,35 @@ local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
 
+local Release = Store.Release
 local loaderSha = Env.SH3DOW_LOADER_SHA
-local RELEASE_SHA = if type(loaderSha) == "string" and loaderSha:match("^[%w]+$") then loaderSha else EMBEDDED_RELEASE_SHA
+
+local function abortBoot(msg)
+    warn(msg)
+    Store._BootInProgress = false
+    return Store.Library
+end
+
+if type(Release) ~= "table" or type(Release.MainVersion) ~= "number" then
+    return abortBoot("[SH3DOW] Boot blocked: run Load.lua only (Release manifest missing).")
+end
+if type(loaderSha) ~= "string" or not loaderSha:match("^[%w]+$") then
+    return abortBoot("[SH3DOW] Boot blocked: run Load.lua only (SH3DOW_LOADER_SHA missing).")
+end
+
+local MAIN_VERSION = Release.MainVersion
+local RELEASE_SHA = loaderSha
+local REPO = if type(Release.Repo) == "string" and Release.Repo ~= "" then Release.Repo else "NotYazan/5LLL"
 local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
-local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
-local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
+local REPO_RAW = "https://raw.githubusercontent.com/" .. REPO .. "/" .. RELEASE_SHA
 local LOADER_URL = REPO_RAW .. "/Load.lua"
+
 Store.MainVersion = MAIN_VERSION
 Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
-Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
-Store.MinFruitsVersion = 43
+Store.MinFruitsVersion = tonumber(Release.MinFruitsVersion) or 34
 Store.Unloaders = Store.Unloaders or {}
 
 function Store.RegisterUnload(name, fn)
@@ -111,7 +126,7 @@ if MAIN_VERSION < sessionFloor then
             .. " but session requires >= v"
             .. sessionFloor
             .. ". Run Load.lua from GitHub pin "
-            .. tostring(Store.LoaderCommit or EMBEDDED_RELEASE_SHA)
+            .. tostring(Store.LoaderCommit or RELEASE_SHA)
             .. " only."
     )
     Store._BootInProgress = false
@@ -139,7 +154,8 @@ if type(_S) == "table" then
     _S.SessionMainVersion = math.max(tonumber(_S.SessionMainVersion) or 0, _floor)
     _S.LoaderCommit = _pin
 end
-local _url = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. _pin .. "/Load.lua?_=" .. os.time()
+local _repo = "%s"
+local _url = "https://raw.githubusercontent.com/" .. _repo .. "/" .. _pin .. "/Load.lua?_=" .. os.time()
 pcall(function()
     loadstring(game:HttpGet(_url))()
 end)
@@ -147,7 +163,8 @@ end)
         BUILD_ID,
         RELEASE_SHA,
         RELEASE_SHA,
-        MAIN_VERSION
+        MAIN_VERSION,
+        REPO:gsub("%%", "%%%%")
     )
 end
 
@@ -182,20 +199,6 @@ Store.Commands = {}
 
 local function endBoot()
     Store._BootInProgress = false
-end
-
-if type(loaderSha) ~= "string" or loaderSha == "" then
-    warn("[SH3DOW] Start via Load.lua only — direct Main.lua is unsupported for releases.")
-elseif loaderSha ~= EMBEDDED_RELEASE_SHA then
-    warn(
-        "[SH3DOW] PIN MISMATCH: loader "
-            .. loaderSha
-            .. " vs release "
-            .. EMBEDDED_RELEASE_SHA
-            .. " (v"
-            .. MAIN_VERSION
-            .. "). Use one GitHub commit for Load.lua URL."
-    )
 end
 
 print(string.rep("-", 48))
