@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 5
+local FRUITS_VERSION = 6
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -17,7 +17,14 @@ return function(ctx)
     local ESP_FOLDER = "5LLL-FruitsEsp"
     local TAG = "5LLLFruitEspMark"
 
+    local FLY_SPEED = 260
+    local FLY_STEP_WAIT = 0.12
+    local FLY_FIND_EVERY = 2.5
+    local FLY_ARRIVE = 5
+
     local loopToken = 0
+    local flyToken = 0
+    local flyEnabled = false
     local statusParagraph
     local lastCount = -1
     local markersOn = false
@@ -159,6 +166,8 @@ return function(ctx)
 
     local function sweepAll()
         stopWorker()
+        stopFly()
+        flyEnabled = false
         sweepVisuals()
     end
 
@@ -209,7 +218,7 @@ return function(ctx)
         end)
     end
 
-    local function scanOnce(showMarkers)
+    local function stashList()
         local stashes = {}
         for _, name in ipairs({ "MapStash", "Unloaded" }) do
             local folder = ReplicatedStorage:FindFirstChild(name)
@@ -217,29 +226,18 @@ return function(ctx)
                 table.insert(stashes, folder)
             end
         end
+        return stashes
+    end
 
-        if showMarkers then
-            clearMarkersOnly()
-        end
-
-        local host = showMarkers and getEspHost() or nil
-        local seen = {}
-        local ground = 0
+    local function forEachGroundFruit(callback)
+        local stashes = stashList()
         local steps = 0
-
         for _, root in ipairs(stashRoots()) do
             local ok, list = pcall(root.GetDescendants, root)
             if ok and type(list) == "table" then
                 for _, object in ipairs(list) do
-                    if looksLikeFruit(object) and onGround(object, stashes) and not seen[object] then
-                        seen[object] = true
-                        ground += 1
-                        if host then
-                            local part = fruitPart(object)
-                            if part then
-                                attachMarker(object, part, host)
-                            end
-                        end
+                    if looksLikeFruit(object) and onGround(object, stashes) then
+                        callback(object)
                     end
                     steps += 1
                     if steps % YIELD_EVERY == 0 then
@@ -248,8 +246,131 @@ return function(ctx)
                 end
             end
         end
+    end
+
+    local function findNearestFruit()
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then
+            return nil
+        end
+        local nearest
+        local nearestDist = math.huge
+        forEachGroundFruit(function(object)
+            local part = fruitPart(object)
+            if part then
+                local dist = (hrp.Position - part.Position).Magnitude
+                if dist < nearestDist then
+                    nearestDist = dist
+                    nearest = object
+                end
+            end
+        end)
+        return nearest, nearestDist
+    end
+
+    local function scanOnce(showMarkers)
+        if showMarkers then
+            clearMarkersOnly()
+        end
+
+        local host = showMarkers and getEspHost() or nil
+        local seen = {}
+        local ground = 0
+
+        forEachGroundFruit(function(object)
+            if seen[object] then
+                return
+            end
+            seen[object] = true
+            ground += 1
+            if host then
+                local part = fruitPart(object)
+                if part then
+                    attachMarker(object, part, host)
+                end
+            end
+        end)
 
         return ground
+    end
+
+    local function rootPart()
+        local char = LocalPlayer.Character
+        return char and char:FindFirstChild("HumanoidRootPart")
+    end
+
+    local function setFlyNoclip(on)
+        local char = LocalPlayer.Character
+        if not char then
+            return
+        end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = not on
+            end
+        end
+    end
+
+    local function stopFly()
+        flyToken += 1
+        setFlyNoclip(false)
+    end
+
+    local function flyStepToward(worldPos)
+        local hrp = rootPart()
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum then
+            return false
+        end
+        local delta = worldPos - hrp.Position
+        local dist = delta.Magnitude
+        if dist <= FLY_ARRIVE then
+            return true
+        end
+        local move = math.min(dist, FLY_SPEED * FLY_STEP_WAIT)
+        local look = delta.Unit
+        hrp.CFrame = CFrame.new(hrp.Position + look * move, hrp.Position + look * move + look)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        return false
+    end
+
+    local function startFlyWorker()
+        stopFly()
+        local token = flyToken
+        task.spawn(function()
+            setFlyNoclip(true)
+            local targetObject
+            local targetPart
+            local nextFind = 0
+            while token == flyToken and flyEnabled do
+                if os.clock() >= nextFind or not targetObject or not targetObject.Parent then
+                    targetObject, _ = findNearestFruit()
+                    targetPart = targetObject and fruitPart(targetObject) or nil
+                    nextFind = os.clock() + FLY_FIND_EVERY
+                    if not targetPart then
+                        setStatus("Fly: no fruit found on map.")
+                        task.wait(1)
+                        continue
+                    end
+                    local name = targetObject.Name == "Fruit" and "Fruit" or targetObject.Name
+                    setStatus("Flying to: " .. name)
+                end
+                if not targetPart.Parent then
+                    targetObject = nil
+                    task.wait(0.2)
+                    continue
+                end
+                local goal = targetPart.Position + Vector3.new(0, 2.5, 0)
+                if flyStepToward(goal) then
+                    toast("Fly", "Arrived at fruit", "Success")
+                    task.wait(0.8)
+                    targetObject = nil
+                end
+                task.wait(FLY_STEP_WAIT)
+            end
+            setFlyNoclip(false)
+        end)
     end
 
     local function setStatus(text)
@@ -597,6 +718,22 @@ return function(ctx)
             markersOn = on
             if not on then
                 clearMarkersOnly()
+            end
+        end,
+    })
+
+    main:Toggle({
+        Title = "Fly to fruit",
+        Content = "Flies your character to the nearest fruit on the map.",
+        Default = false,
+        Callback = function(on)
+            flyEnabled = on
+            if on then
+                toast("Fly", "Flying to nearest fruit", "Success")
+                startFlyWorker()
+            else
+                stopFly()
+                toast("Fly", "Stopped", "Info")
             end
         end,
     })
