@@ -1,5 +1,5 @@
 -- SH3DOW Main.lua version (printed in console when loaded)
-local MAIN_VERSION = 7
+local MAIN_VERSION = 8
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
