@@ -1,17 +1,21 @@
+-- Compatible loader (no Luau "if" expressions) for weak executors.
 local _sha = "58f9fe0"
-local env = if type(getgenv) == "function" then getgenv() else _G
+local env = _G
+if type(getgenv) == "function" then
+    env = getgenv()
+end
 env.SH3DOW_LOADER_SHA = _sha
 env.SH3DOW_FORCE_RELOAD = true
-local url = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. _sha .. "/Main.lua?_=" .. os.time()
-local body = game:HttpGet(url)
-if type(body) ~= "string" or body == "" then
-    return warn("[SH3DOW] HttpGet failed or empty for " .. url)
+local url = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. _sha .. "/Main.lua?_=" .. tostring(os.time())
+local okGet, body = pcall(game.HttpGet, game, url)
+if not okGet or type(body) ~= "string" or body == "" then
+    return warn("[SH3DOW] HttpGet failed: " .. url)
 end
 local chunk, err = loadstring(body, "@SH3DOW/Main.lua")
-if not chunk then
+if type(chunk) ~= "function" then
     return warn("[SH3DOW] compile Main: " .. tostring(err))
 end
-local ok, runErr = pcall(chunk)
-if not ok then
+local okRun, runErr = pcall(chunk)
+if not okRun then
     warn("[SH3DOW] Main runtime: " .. tostring(runErr))
 end
