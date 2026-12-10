@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 14
+local FRUITS_VERSION = 15
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -12,9 +12,9 @@ return function(ctx)
     local TeleportService = game:GetService("TeleportService")
     local LocalPlayer = Players.LocalPlayer
 
-    local SCAN_SECONDS = 20
-    local HOP_COOLDOWN = 35
-    local EMPTY_SCANS_BEFORE_HOP = 2
+    local SCAN_SECONDS = 10
+    local HOP_COOLDOWN = 12
+    local EMPTY_SCANS_BEFORE_HOP = 1
     local YIELD_EVERY = 600
     local ESP_FOLDER = "5LLL-FruitsEsp"
     local TAG = "5LLLFruitEspMark"
