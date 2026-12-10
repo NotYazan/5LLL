@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 40
+local FRUITS_VERSION = 41
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/7cc1212/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -389,22 +389,40 @@ return function(ctx)
 
     local function closeStoreDialog()
         local pg = LocalPlayer:FindFirstChild("PlayerGui")
-        local main = pg and pg:FindFirstChild("Main")
-        local frame = main and (main:FindFirstChild("Dialogue") or main:FindFirstChild("Dialog"))
-        if not (frame and frame:IsA("GuiObject") and frame.Visible) then
+        if not pg then
             return false
         end
-        for _, object in ipairs(frame:GetDescendants()) do
-            local name = string.lower(object.Name)
-            if object:IsA("GuiButton") and (string.find(name, "exit", 1, true) or string.find(name, "close", 1, true)) then
-                if type(firesignal) == "function" then
-                    pcall(firesignal, object.MouseButton1Click)
+        local closed = false
+        for _, frame in ipairs(pg:GetDescendants()) do
+            if
+                frame:IsA("GuiObject")
+                and frame.Visible
+                and (frame.Name == "Dialogue" or frame.Name == "Dialog" or string.find(frame.Name, "Dialog", 1, true))
+            then
+                for _, object in ipairs(frame:GetDescendants()) do
+                    local name = string.lower(object.Name)
+                    if
+                        object:IsA("GuiButton")
+                        and (string.find(name, "exit", 1, true) or string.find(name, "close", 1, true))
+                    then
+                        if type(firesignal) == "function" then
+                            pcall(firesignal, object.MouseButton1Click)
+                        end
+                        break
+                    end
                 end
-                break
+                frame.Visible = false
+                closed = true
             end
         end
-        frame.Visible = false
-        return true
+        return closed
+    end
+
+    local function dismissGameDialogues()
+        for _ = 1, 4 do
+            closeStoreDialog()
+            task.wait(0.08)
+        end
     end
 
     local function sameFruitKey(text, code, name)
@@ -526,7 +544,7 @@ return function(ctx)
             task.wait(0.15)
         end
         local function attempt()
-            closeStoreDialog()
+            dismissGameDialogues()
             local ok, value = commF("StoreFruit", code, tool)
             local waited = os.clock()
             while holdingTool(tool) and os.clock() - waited < 1.2 do
@@ -578,7 +596,7 @@ return function(ctx)
             return 0, 0, 0
         end
         fruitLog("store", "held sweep count=" .. #tools .. " force=" .. tostring(force == true))
-        closeStoreDialog()
+        dismissGameDialogues()
         local stored, owned, failed = 0, 0, 0
         for _, tool in ipairs(tools) do
             if not holdingTool(tool) then
@@ -616,70 +634,6 @@ return function(ctx)
             toast("Store", "No fruit in hand or backpack", "Info")
         end
         return stored, owned, failed
-    end
-
-    local function handleAfterFruitContact(worldObject, heldBefore)
-        releaseFlyHold()
-        task.wait(0.25)
-        if pickupWanted() and worldObject then
-            local picked, pickResult = tryPickupFruit(worldObject)
-            if picked and pickResult and storeEnabled then
-                task.wait(0.2)
-                local stored, why = storeFruitTool(pickResult)
-                if stored then
-                    markSkipFruit(worldObject, fruitToolName(pickResult))
-                    toast("Store", "Stored " .. tostring(fruitToolName(pickResult) or pickResult.Name), "Success")
-                    pushFlyStatus("Store: ok")
-                    return true
-                end
-                if why == "owned" then
-                    markSkipFruit(worldObject, fruitToolName(pickResult))
-                    toast("Store", "Already in bag", "Info")
-                    return true
-                end
-            end
-        else
-            task.wait(0.1)
-        end
-        if storeEnabled then
-            task.wait(0.15)
-            local stored, owned, failed = storeAllHeldFruits()
-            fruitLog(
-                "store",
-                string.format("after-contact stored=%d owned=%d fail=%d", stored, owned, failed)
-            )
-            if worldObject and (stored > 0 or owned > 0) then
-                skipObjects[worldObject] = true
-            end
-            if stored > 0 then
-                toast("Store", "Stored " .. stored .. " from hand/backpack", "Success")
-                pushFlyStatus("Store: hand x" .. stored)
-                return true
-            end
-            if owned > 0 then
-                toast("Store", "Already stocked - next fruit", "Info")
-                pushFlyStatus("Skip: in bag")
-                return true
-            end
-            if failed > 0 then
-                pushFlyStatus("Store fail")
-            end
-            return stored + owned > 0
-        end
-        local got = newFruitInInventory(heldBefore)
-        if got then
-            return finishPickupStore(worldObject, got)
-        end
-        if isFruitTool(LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")) then
-            local equipped = LocalPlayer.Character:FindFirstChildOfClass("Tool")
-            fruitLog("pickup", "equipped-in-hand tool=" .. equipped.Name)
-            if collectEnabled and worldObject then
-                skipObjects[worldObject] = true
-            end
-            pushFlyStatus("Bag: in hand")
-            return collectEnabled
-        end
-        return false
     end
 
     local function shouldSkipWorldFruit(object)
@@ -802,6 +756,74 @@ return function(ctx)
             skipObjects[targetObject] = true
         end
         return true
+    end
+
+    local function handleAfterFruitContact(worldObject, heldBefore)
+        releaseFlyHold()
+        dismissGameDialogues()
+        task.wait(0.25)
+        if pickupWanted() and worldObject then
+            local picked, pickResult = tryPickupFruit(worldObject)
+            if picked and typeof(pickResult) ~= "Instance" then
+                pickResult = newFruitInInventory(heldBefore)
+            end
+            if picked and pickResult and storeEnabled then
+                task.wait(0.2)
+                local stored, why = storeFruitTool(pickResult)
+                if stored then
+                    markSkipFruit(worldObject, fruitToolName(pickResult))
+                    toast("Store", "Stored " .. tostring(fruitToolName(pickResult) or pickResult.Name), "Success")
+                    pushFlyStatus("Store: ok")
+                    return true
+                end
+                if why == "owned" then
+                    markSkipFruit(worldObject, fruitToolName(pickResult))
+                    toast("Store", "Already in bag", "Info")
+                    return true
+                end
+            end
+        else
+            task.wait(0.1)
+        end
+        if storeEnabled then
+            task.wait(0.15)
+            local stored, owned, failed = storeAllHeldFruits()
+            fruitLog(
+                "store",
+                string.format("after-contact stored=%d owned=%d fail=%d", stored, owned, failed)
+            )
+            if worldObject and (stored > 0 or owned > 0) then
+                skipObjects[worldObject] = true
+            end
+            if stored > 0 then
+                toast("Store", "Stored " .. stored .. " from hand/backpack", "Success")
+                pushFlyStatus("Store: hand x" .. stored)
+                return true
+            end
+            if owned > 0 then
+                toast("Store", "Already stocked - next fruit", "Info")
+                pushFlyStatus("Skip: in bag")
+                return true
+            end
+            if failed > 0 then
+                pushFlyStatus("Store fail")
+            end
+            return stored + owned > 0
+        end
+        local got = newFruitInInventory(heldBefore)
+        if got then
+            return finishPickupStore(worldObject, got)
+        end
+        if isFruitTool(LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")) then
+            local equipped = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            fruitLog("pickup", "equipped-in-hand tool=" .. equipped.Name)
+            if collectEnabled and worldObject then
+                skipObjects[worldObject] = true
+            end
+            pushFlyStatus("Bag: in hand")
+            return collectEnabled
+        end
+        return false
     end
 
     local function fruitPart(object)

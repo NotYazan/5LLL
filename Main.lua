@@ -26,7 +26,7 @@ Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
-Store.MinFruitsVersion = 40
+Store.MinFruitsVersion = 41
 Store.Unloaders = Store.Unloaders or {}
 
 function Store.RegisterUnload(name, fn)
