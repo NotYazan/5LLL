@@ -24,7 +24,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 34
+Store.MinFruitsVersion = 36
 local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then

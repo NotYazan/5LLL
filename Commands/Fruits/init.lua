@@ -1,5 +1,5 @@
--- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 34
+-- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
+local FRUITS_VERSION = 36
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/9d7c8ca/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -10,14 +10,28 @@ return function(ctx)
     local CollectionService = game:GetService("CollectionService")
     local HttpService = game:GetService("HttpService")
     local TeleportService = game:GetService("TeleportService")
+    local RunService = game:GetService("RunService")
     local LocalPlayer = Players.LocalPlayer
+
+    local readFile = Store.readFile
+    if type(readFile) ~= "function" then
+        error("[SH3DOW] Fruits needs Store.readFile")
+    end
+    local EspBoxFactory = loadstring(readFile("Commands/Fruits/esp_box.lua"), "@Commands/Fruits/esp_box.lua")()
+    if type(EspBoxFactory) ~= "function" then
+        error("[SH3DOW] esp_box must return function")
+    end
+    local EspBox = EspBoxFactory()
 
     local SCAN_SECONDS = 10
     local HOP_COOLDOWN = 12
     local EMPTY_SCANS_BEFORE_HOP = 1
     local YIELD_EVERY = 600
-    local ESP_FOLDER = "5LLL-FruitsEsp"
+    local ESP_HOST = EspBox.HOST_NAME
     local TAG = "5LLLFruitEspMark"
+    local espMarkers = {}
+    local espRunId = 0
+    local espHeartbeat = nil
 
     local FLY_FIND_EVERY = 1.2
     local FLY_ARRIVE = 7
@@ -121,7 +135,7 @@ return function(ctx)
             return
         end
         if #logLines == 0 then
-            logParagraph:SetContent("—")
+            logParagraph:SetContent("Â—")
             return
         end
         local tail = {}
@@ -493,7 +507,7 @@ return function(ctx)
         return false, "failed"
     end
 
-    -- Hand / backpack tools are not on the map — store them without a world target.
+    -- Hand / backpack tools are not on the map Â— store them without a world target.
     local function storeAllHeldFruits()
         if not storeEnabled then
             return 0, 0, 0
@@ -552,7 +566,7 @@ return function(ctx)
                 return true
             end
             if owned > 0 then
-                toast("Store", "Already stocked — next fruit", "Info")
+                toast("Store", "Already stocked Â— next fruit", "Info")
                 pushFlyStatus("Skip: in bag")
                 return true
             end
@@ -726,14 +740,97 @@ return function(ctx)
         if not pg then
             return nil
         end
-        local host = pg:FindFirstChild(ESP_FOLDER)
-        if host then
-            return host
+        return EspBox.ensureHost(pg)
+    end
+
+    local function clearEspEntry(object)
+        local marker = espMarkers[object]
+        if marker then
+            EspBox.destroyMarker(marker)
+            espMarkers[object] = nil
         end
-        host = Instance.new("Folder")
-        host.Name = ESP_FOLDER
-        host.Parent = pg
-        return host
+    end
+
+    local function stopEspHeartbeat()
+        if espHeartbeat then
+            espHeartbeat:Disconnect()
+            espHeartbeat = nil
+        end
+    end
+
+    local function tickEsp()
+        if not markersOn then
+            return
+        end
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then
+            return
+        end
+        for object, marker in pairs(espMarkers) do
+            local part = marker.Part
+            if typeof(object) ~= "Instance" or not object.Parent or not part or not part.Parent then
+                clearEspEntry(object)
+            else
+                local studs = (hrp.Position - part.Position).Magnitude
+                local title = EspBox.fruitTitle(object.Name)
+                EspBox.updateTexts(marker, {
+                    Name = EspBox.displayName(object),
+                    Rarity = EspBox.rarityLabel(title),
+                    Value = EspBox.formatDistance(studs),
+                })
+                EspBox.setCardScale(marker, studs)
+            end
+        end
+    end
+
+    local function startEspHeartbeat()
+        if espHeartbeat then
+            return
+        end
+        espHeartbeat = RunService.Heartbeat:Connect(tickEsp)
+    end
+
+    local function bumpEspRun()
+        espRunId += 1
+        for object in pairs(espMarkers) do
+            clearEspEntry(object)
+        end
+        table.clear(espMarkers)
+        stopEspHeartbeat()
+    end
+
+    local function showFruitEsp(object, part, host, studs)
+        local title = EspBox.fruitTitle(object.Name)
+        local card = {
+            Name = EspBox.displayName(object),
+            Rarity = EspBox.rarityLabel(title),
+            Value = EspBox.formatDistance(studs),
+        }
+        local existing = espMarkers[object]
+        if existing and existing.Board and existing.Board.Parent then
+            EspBox.bindAdornee(existing, part)
+            EspBox.updateTexts(existing, card)
+            EspBox.attachHighlight(existing, object, host, espRunId)
+            if type(studs) == "number" then
+                EspBox.setCardScale(existing, studs)
+            end
+            return
+        end
+        local marker = EspBox.createFruitBox(host, {
+            Adornee = part,
+            Name = card.Name,
+            Rarity = card.Rarity,
+            Value = card.Value,
+        }, espRunId)
+        marker.Part = part
+        EspBox.attachHighlight(marker, object, host, espRunId)
+        espMarkers[object] = marker
+        pcall(function()
+            CollectionService:AddTag(marker.Board, TAG)
+        end)
+        if type(studs) == "number" then
+            EspBox.setCardScale(marker, studs)
+        end
     end
 
     local function stopWorker()
@@ -752,14 +849,16 @@ return function(ctx)
             end
         end
 
+        stopEspHeartbeat()
+        table.clear(espMarkers)
+
         local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
         if pg then
-            local host = pg:FindFirstChild(ESP_FOLDER)
+            local host = pg:FindFirstChild(ESP_HOST)
             if host then
                 pcall(host.Destroy, host)
             end
         end
-
     end
 
     local function sweepAll()
@@ -770,6 +869,7 @@ return function(ctx)
     end
 
     local function clearMarkersOnly()
+        bumpEspRun()
         local okTag, tagged = pcall(function()
             return CollectionService:GetTagged(TAG)
         end)
@@ -780,40 +880,17 @@ return function(ctx)
                 end
             end
         end
-        local host = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-        if host then
-            host = host:FindFirstChild(ESP_FOLDER)
+        local pg = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+        if pg then
+            local host = pg:FindFirstChild(ESP_HOST)
             if host then
                 for _, child in ipairs(host:GetChildren()) do
-                    pcall(child.Destroy, child)
+                    if child:IsA("BillboardGui") or child:IsA("Highlight") then
+                        pcall(child.Destroy, child)
+                    end
                 end
             end
         end
-    end
-
-    local function attachMarker(object, part, host)
-        local billboard = Instance.new("BillboardGui")
-        billboard.Name = "FruitMark"
-        billboard.Size = UDim2.fromOffset(80, 28)
-        billboard.StudsOffset = Vector3.new(0, 3, 0)
-        billboard.AlwaysOnTop = true
-        billboard.MaxDistance = 6000
-        billboard.Adornee = part
-        billboard.Parent = host
-
-        local label = Instance.new("TextLabel")
-        label.BackgroundTransparency = 1
-        label.Size = UDim2.fromScale(1, 1)
-        label.Font = Enum.Font.GothamBold
-        label.TextSize = 14
-        label.TextColor3 = Color3.fromRGB(255, 210, 90)
-        label.TextStrokeTransparency = 0.4
-        label.Text = object.Name == "Fruit" and "Fruit" or object.Name
-        label.Parent = billboard
-
-        pcall(function()
-            CollectionService:AddTag(billboard, TAG)
-        end)
     end
 
     local function stashList()
@@ -870,12 +947,8 @@ return function(ctx)
     end
 
     local function scanOnce(showMarkers)
-        if showMarkers then
-            clearMarkersOnly()
-        end
-
         local host = showMarkers and getEspHost() or nil
-        local seen = {}
+        local espSeen = showMarkers and {} or nil
         local ground = 0
         local eligible = 0
         local nearestObj
@@ -906,33 +979,47 @@ return function(ctx)
                     nearestPart = part
                 end
             end
-            fruitLog(
-                "detect",
-                string.format(
-                    "name=%s dist=%d skip=%s",
-                    object.Name,
-                    math.floor(dist),
-                    tostring(shouldSkipWorldFruit(object))
+            if scanEnabled then
+                fruitLog(
+                    "detect",
+                    string.format(
+                        "name=%s dist=%d skip=%s",
+                        object.Name,
+                        math.floor(dist),
+                        tostring(skipped)
+                    )
                 )
-            )
-            if host then
-                attachMarker(object, part, host)
+            end
+            if host and not skipped then
+                espSeen[object] = true
+                showFruitEsp(object, part, host, dist)
             end
         end)
+
+        if espSeen then
+            for object in pairs(espMarkers) do
+                if not espSeen[object] then
+                    clearEspEntry(object)
+                end
+            end
+            startEspHeartbeat()
+        end
 
         lastScanObject = nearestObj
         lastScanPart = nearestPart
         lastScanCount = eligible
-        fruitLog(
-            "scan",
-            string.format(
-                "total=%d go=%d nearest=%s dist=%s",
-                ground,
-                eligible,
-                nearestObj and nearestObj.Name or "-",
-                nearestDist < math.huge and tostring(math.floor(nearestDist)) or "-"
+        if scanEnabled then
+            fruitLog(
+                "scan",
+                string.format(
+                    "total=%d go=%d nearest=%s dist=%s",
+                    ground,
+                    eligible,
+                    nearestObj and nearestObj.Name or "-",
+                    nearestDist < math.huge and tostring(math.floor(nearestDist)) or "-"
+                )
             )
-        )
+        end
         return eligible
     end
 
@@ -952,16 +1039,16 @@ return function(ctx)
         return string.format("%d/%d", emptyStreak, EMPTY_SCANS_BEFORE_HOP)
     end
 
-    -- Three lines always — stops OasisUI Paragraph auto-height jumping.
+    -- Three lines always Â— stops OasisUI Paragraph auto-height jumping.
     local function setStatus3(line1, line2, line3)
-        local body = string.format("%s\n%s\n%s", line1 or "—", line2 or "—", line3 or "—")
+        local body = string.format("%s\n%s\n%s", line1 or "Â—", line2 or "Â—", line3 or "Â—")
         setStatus(body)
     end
 
     local function formatScanStatus(count, secondsLeft)
         if flyEnabled and type(flyStatusText) == "string" and flyStatusText ~= "" then
             return string.format(
-                "%s\nMap: %d · %ds\nHop: %s",
+                "%s\nMap: %d Â· %ds\nHop: %s",
                 flyStatusText,
                 count,
                 math.max(0, secondsLeft),
@@ -1404,7 +1491,7 @@ return function(ctx)
         local name = object.Name == "Fruit" and "Fruit" or object.Name
         local short = string.sub(name, 1, 14)
         if #name > 14 then
-            short ..= "…"
+            short ..= "Â…"
         end
         return short
     end
@@ -1442,7 +1529,7 @@ return function(ctx)
                         fruitLog("fly", "no target")
                         task.wait(0.5)
                     else
-                        pushFlyStatus("Fly: » " .. shortFruitName(targetObject))
+                        pushFlyStatus("Fly: Â» " .. shortFruitName(targetObject))
                         fruitLog(
                             "fly",
                             "target=" .. targetObject.Name .. " part=" .. (targetPart and targetPart.Name or "?")
@@ -1451,7 +1538,7 @@ return function(ctx)
                 elseif targetPart and targetPart.Parent then
                     local part = targetPart
                     local label = targetObject.Name or "fruit"
-                    pushFlyStatus("Fly: go » " .. shortFruitName(targetObject))
+                    pushFlyStatus("Fly: go Â» " .. shortFruitName(targetObject))
                     local keepGoing = function()
                         return token == flyToken and flyEnabled and part.Parent ~= nil
                     end
@@ -1732,19 +1819,19 @@ return function(ctx)
         hopping = true
         stopFly()
         fruitLog("hop", "start manual=" .. tostring(manual))
-        setStatus3("Hop", "Finding server", "…")
+        setStatus3("Hop", "Finding server", "Â…")
         lastHopAt = os.clock()
 
         task.spawn(function()
             local queued = queueBootstrapAfterTeleport()
             if not queued then
-                toast("Hop", "queue_on_teleport missing — script may not reload", "Warning")
+                toast("Hop", "queue_on_teleport missing Â— script may not reload", "Warning")
                 fruitLog("hop", "queue_on_teleport missing")
             end
 
             local fromJob = game.JobId
             local jobId = pickServerJobId()
-            toast("Hop", "Joining another server…", "Info")
+            toast("Hop", "Joining another serverÂ…", "Info")
             local ok, mode = runHopAttempts(manual, jobId)
             if not ok and not jobId and ReplicatedStorage:FindFirstChild("__ServerBrowser") then
                 ok, mode = runHopAttempts(manual, nil)
@@ -1779,7 +1866,7 @@ return function(ctx)
     end
 
     workerNeeded = function()
-        return scanEnabled or hopWhenEmpty
+        return scanEnabled or hopWhenEmpty or markersOn
     end
 
     ensureWorker = function()
@@ -1807,7 +1894,13 @@ return function(ctx)
                     fruitLog("session", "new job " .. string.sub(tostring(game.JobId), 1, 8))
                 end
 
-                local count = scanOnce(scanEnabled and markersOn)
+                local count = 0
+                if scanEnabled or markersOn then
+                    count = scanOnce(markersOn)
+                end
+                if not scanEnabled then
+                    count = 0
+                end
                 if count > 0 then
                     emptyStreak = 0
                 elseif hopWhenEmpty then
@@ -1821,9 +1914,9 @@ return function(ctx)
                     toast("Fruit scan", count .. " on the map", "Info")
                 end
 
-                if hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
+                if scanEnabled and hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
                     fruitLog("hop", "auto empty streak=" .. emptyStreak)
-                    setStatus3("Hop", "Map empty", "Joining…")
+                    setStatus3("Hop", "Map empty", "JoiningÂ…")
                     hopToServer(false)
                 end
 
@@ -1842,7 +1935,7 @@ return function(ctx)
         error("[SH3DOW] Fruits fly MoveTo failed to load")
     end
 
-    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " · ok")
+    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " Â· ok")
 
     local tab = Window:Tab({ Title = "Fruits", Icon = "map-pin" })
     local main = tab:Section({ Title = "Scan", Side = "Left" })
@@ -1850,7 +1943,7 @@ return function(ctx)
 
     statusParagraph = main:Paragraph({
         Title = "Status",
-        Content = "Map: —\nNext: —\nHop: —",
+        Content = "Map: Â—\nNext: Â—\nHop: Â—",
         Icon = "radar",
     })
 
@@ -1886,13 +1979,15 @@ return function(ctx)
     })
 
     main:Toggle({
-        Title = "Markers",
+        Title = "Fruit ESP",
         Flag = "sh3dow_fruits_markers",
-        Tooltip = "ESP labels on fruits",
+        Tooltip = "Oasis-style fruit box over world spawns (no icons)",
         Default = markersOn,
         Callback = function(on)
             markersOn = on
-            if not on then
+            if on then
+                ensureWorker()
+            else
                 clearMarkersOnly()
             end
             writePrefs()
@@ -2019,7 +2114,7 @@ return function(ctx)
                 end
             end
             if body == "" then
-                toast("Log", "No lines yet — enable Event log first", "Warning")
+                toast("Log", "No lines yet Â— enable Event log first", "Warning")
                 return
             end
             local copied = ctx.copy and ctx.copy(body)
@@ -2068,7 +2163,7 @@ return function(ctx)
                 if not scanEnabled then
                     stopWorker()
                     hopping = false
-                    setStatus3("Hop off", hopStatusWord(), "—")
+                    setStatus3("Hop off", hopStatusWord(), "Â—")
                 else
                     ensureWorker()
                 end
@@ -2078,7 +2173,7 @@ return function(ctx)
     })
 
     task.defer(function()
-        if scanEnabled or hopWhenEmpty then
+        if scanEnabled or hopWhenEmpty or markersOn then
             ensureWorker()
         end
         if flyEnabled then
