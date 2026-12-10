@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 55
+local MAIN_VERSION = 57
 local EMBEDDED_RELEASE_SHA = "1eb6a29"
 
 local OASIS_LIB =
@@ -24,7 +24,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 32
+Store.MinFruitsVersion = 34
 local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then

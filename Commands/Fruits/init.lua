@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 32
+local FRUITS_VERSION = 34
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/1eb6a29/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -111,6 +111,9 @@ return function(ctx)
     hopWhenEmpty = prefs.hopEmpty
     collectEnabled = prefs.collect
     storeEnabled = prefs.store ~= false
+    if storeEnabled and not collectEnabled then
+        collectEnabled = true
+    end
     logEnabled = prefs.log == true
 
     local function refreshLogParagraph()
@@ -426,8 +429,21 @@ return function(ctx)
         return tool:IsDescendantOf(LocalPlayer) or (char and tool:IsDescendantOf(char))
     end
 
+    local function isFruitTool(tool)
+        if not tool or not tool:IsA("Tool") then
+            return false
+        end
+        if tool:FindFirstChild("Fruit") then
+            return true
+        end
+        if string.find(string.lower(tool.Name), "fruit", 1, true) then
+            return true
+        end
+        return fruitToolName(tool) ~= nil
+    end
+
     local function storeFruitTool(tool)
-        if not tool or not tool:IsA("Tool") or not tool:FindFirstChild("Fruit") then
+        if not isFruitTool(tool) then
             return false, "not_tool"
         end
         local name = fruitToolName(tool)
@@ -477,6 +493,90 @@ return function(ctx)
         return false, "failed"
     end
 
+    -- Hand / backpack tools are not on the map — store them without a world target.
+    local function storeAllHeldFruits()
+        if not storeEnabled then
+            return 0, 0, 0
+        end
+        local tools = {}
+        for tool in pairs(heldFruitTools()) do
+            if holdingTool(tool) then
+                tools[#tools + 1] = tool
+            end
+        end
+        if #tools == 0 then
+            return 0, 0, 0
+        end
+        fruitLog("store", "held sweep count=" .. #tools)
+        local stored, owned, failed = 0, 0, 0
+        for _, tool in ipairs(tools) do
+            if not holdingTool(tool) then
+                continue
+            end
+            local ok, why = storeFruitTool(tool)
+            local title = fruitToolName(tool) or tool.Name
+            if ok then
+                stored += 1
+                markSkipFruit(nil, title)
+            elseif why == "owned" then
+                owned += 1
+                markSkipFruit(nil, title)
+            else
+                failed += 1
+            end
+            task.wait(0.12)
+        end
+        return stored, owned, failed
+    end
+
+    local function handleAfterFruitContact(worldObject, heldBefore)
+        releaseFlyHold()
+        task.wait(0.25)
+        if pickupWanted() and worldObject then
+            tryPickupFruit(worldObject)
+        else
+            task.wait(0.1)
+        end
+        if storeEnabled then
+            local stored, owned, failed = storeAllHeldFruits()
+            fruitLog(
+                "store",
+                string.format("after-contact stored=%d owned=%d fail=%d", stored, owned, failed)
+            )
+            if worldObject and (stored > 0 or owned > 0) then
+                skipObjects[worldObject] = true
+            end
+            if stored > 0 then
+                toast("Store", "Stored " .. stored .. " from hand/backpack", "Success")
+                pushFlyStatus("Store: hand x" .. stored)
+                return true
+            end
+            if owned > 0 then
+                toast("Store", "Already stocked — next fruit", "Info")
+                pushFlyStatus("Skip: in bag")
+                return true
+            end
+            if failed > 0 then
+                pushFlyStatus("Store fail")
+            end
+            return stored + owned > 0
+        end
+        local got = newFruitInInventory(heldBefore)
+        if got then
+            return finishPickupStore(worldObject, got)
+        end
+        if isFruitTool(LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")) then
+            local equipped = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            fruitLog("pickup", "equipped-in-hand tool=" .. equipped.Name)
+            if collectEnabled and worldObject then
+                skipObjects[worldObject] = true
+            end
+            pushFlyStatus("Bag: in hand")
+            return collectEnabled
+        end
+        return false
+    end
+
     local function shouldSkipWorldFruit(object)
         if not object then
             return true
@@ -498,14 +598,16 @@ return function(ctx)
         if title then
             skipTitles[title] = true
         end
-        fruitLog(
-            "skip",
-            string.format(
-                "title=%s obj=%s",
-                tostring(title or "?"),
-                object and object.Name or "?"
+        if logEnabled then
+            fruitLog(
+                "skip",
+                string.format(
+                    "title=%s obj=%s",
+                    tostring(title or "?"),
+                    object and object.Name or "(hand)"
+                )
             )
-        )
+        end
     end
 
     local function pickupWanted()
@@ -513,35 +615,88 @@ return function(ctx)
     end
 
     local function tryPickupFruit(fruit)
-        if not pickupWanted() or not fruit then
+        if not pickupWanted() then
+            fruitLog("pickup", "skipped pickupWanted=false")
+            return false, "off"
+        end
+        local before = heldFruitTools()
+        if not fruit then
+            local got = newFruitInInventory(before)
+            if got then
+                fruitLog("pickup", "sync tool=" .. got.Name)
+                return true, got
+            end
             return false, "off"
         end
         if not fruit.Parent then
+            local got = newFruitInInventory(before)
+            if got then
+                fruitLog("pickup", "gone-but-held tool=" .. got.Name)
+                return true, got
+            end
+            fruitLog("pickup", "gone name=" .. tostring(fruit.Name))
             return false, "gone"
         end
-        local before = heldFruitTools()
         local root = rootPart()
         if not root then
+            fruitLog("pickup", "no_char")
             return false, "no_char"
         end
-        for _ = 1, 5 do
+        for try = 1, 8 do
             if not fruit.Parent then
                 local early = newFruitInInventory(before)
                 if early then
+                    fruitLog("pickup", "vanished-into-inv tool=" .. early.Name)
                     return true, early
                 end
-                return true, "gone"
+                fruitLog("pickup", "vanished try=" .. try)
+                return false, "gone"
             end
             touchFruitForPickup(fruit, root)
-            task.wait(0.12)
+            task.wait(0.15)
             local got = newFruitInInventory(before)
             if got then
-                fruitLog("pickup", "ok tool=" .. got.Name)
+                fruitLog("pickup", "ok tool=" .. got.Name .. " try=" .. try)
                 return true, got
             end
         end
+        local late = newFruitInInventory(before)
+        if late then
+            fruitLog("pickup", "late tool=" .. late.Name)
+            return true, late
+        end
         fruitLog("pickup", "fail fruit=" .. (fruit and fruit.Name or "?"))
         return false, "no_pickup"
+    end
+
+    local function finishPickupStore(targetObject, pickResult)
+        if not pickResult or typeof(pickResult) ~= "Instance" then
+            return false
+        end
+        local title = fruitToolName(pickResult) or (targetObject and shortFruitName(targetObject)) or "?"
+        toast("Bag", "Picked: " .. tostring(pickResult.Name), "Success")
+        pushFlyStatus("Bag: " .. tostring(title))
+        if storeEnabled then
+            local stored, why = storeFruitTool(pickResult)
+            if stored then
+                markSkipFruit(targetObject, title)
+                toast("Store", "Stored " .. tostring(title), "Success")
+                pushFlyStatus("Store: " .. tostring(title))
+            elseif why == "owned" then
+                markSkipFruit(targetObject, title)
+                toast("Store", title .. " already stocked - next fruit", "Info")
+                pushFlyStatus("Skip: " .. tostring(title))
+            else
+                if targetObject then
+                    skipObjects[targetObject] = true
+                end
+                toast("Store", "Could not store - trying next", "Warning")
+                pushFlyStatus("Store fail")
+            end
+        elseif collectEnabled and targetObject then
+            skipObjects[targetObject] = true
+        end
+        return true
     end
 
     local function fruitPart(object)
@@ -722,6 +877,7 @@ return function(ctx)
         local host = showMarkers and getEspHost() or nil
         local seen = {}
         local ground = 0
+        local eligible = 0
         local nearestObj
         local nearestPart
         local nearestDist = math.huge
@@ -740,7 +896,11 @@ return function(ctx)
             local dist = 0
             if hrp then
                 dist = (hrp.Position - part.Position).Magnitude
-                if dist < nearestDist then
+            end
+            local skipped = shouldSkipWorldFruit(object)
+            if not skipped then
+                eligible += 1
+                if hrp and dist < nearestDist then
                     nearestDist = dist
                     nearestObj = object
                     nearestPart = part
@@ -762,16 +922,18 @@ return function(ctx)
 
         lastScanObject = nearestObj
         lastScanPart = nearestPart
+        lastScanCount = eligible
         fruitLog(
             "scan",
             string.format(
-                "count=%d nearest=%s dist=%s",
+                "total=%d go=%d nearest=%s dist=%s",
                 ground,
+                eligible,
                 nearestObj and nearestObj.Name or "-",
                 nearestDist < math.huge and tostring(math.floor(nearestDist)) or "-"
             )
         )
-        return ground
+        return eligible
     end
 
     local lastStatusKey = ""
@@ -1262,6 +1424,14 @@ return function(ctx)
             local targetPart
             local nextFind = 0
             while token == flyToken and flyEnabled do
+                if storeEnabled then
+                    local stored, owned = storeAllHeldFruits()
+                    if stored > 0 or owned > 0 then
+                        targetObject = nil
+                        targetPart = nil
+                        task.wait(0.35)
+                    end
+                end
                 if not rootPart() then
                     task.wait(0.3)
                 elseif os.clock() >= nextFind or not targetObject or not targetObject.Parent then
@@ -1296,41 +1466,19 @@ return function(ctx)
                     end
                     if arrived then
                         fruitLog("fly", "arrived " .. (targetObject and targetObject.Name or "?"))
-                        local picked, pickResult = false, nil
-                        if pickupWanted() and targetObject then
-                            picked, pickResult = tryPickupFruit(targetObject)
-                        end
-                        if picked and typeof(pickResult) == "Instance" then
-                            local title = fruitToolName(pickResult) or shortFruitName(targetObject)
-                            toast("Bag", "Picked: " .. tostring(pickResult.Name), "Success")
-                            pushFlyStatus("Bag: " .. tostring(title))
-                            if storeEnabled then
-                                local stored, why = storeFruitTool(pickResult)
-                                if stored then
-                                    markSkipFruit(targetObject, title)
-                                    toast("Store", "Stored " .. tostring(title), "Success")
-                                    pushFlyStatus("Store: " .. tostring(title))
-                                elseif why == "owned" then
-                                    markSkipFruit(targetObject, title)
-                                    toast("Store", title .. " already stocked - next fruit", "Info")
-                                    pushFlyStatus("Skip: " .. tostring(title))
-                                else
-                                    skipObjects[targetObject] = true
-                                    toast("Store", "Could not store - trying next", "Warning")
-                                    pushFlyStatus("Store fail")
-                                end
-                            elseif collectEnabled then
-                                skipObjects[targetObject] = true
+                        local heldBeforeArrive = heldFruitTools()
+                        local okContact = handleAfterFruitContact(targetObject, heldBeforeArrive)
+                        if not okContact then
+                            local stillHeld = newFruitInInventory(heldBeforeArrive)
+                            if stillHeld and storeEnabled then
+                                storeAllHeldFruits()
+                            elseif stillHeld then
+                                finishPickupStore(targetObject, stillHeld)
+                            else
+                                fruitLog("pickup", "after-fly no tool in hand")
+                                pushFlyStatus("Fly: no pickup")
                             end
-                        elseif picked and pickResult ~= "gone" and pickResult ~= "off" then
-                            pushFlyStatus("Fly: arrived")
-                        else
-                            if pickResult == "no_pickup" and targetObject then
-                                markSkipFruit(targetObject, canonFruitName(targetObject.Name))
-                            end
-                            pushFlyStatus("Fly: no pickup")
                         end
-                        releaseFlyHold()
                         targetObject = nil
                         targetPart = nil
                         task.wait(0.15)

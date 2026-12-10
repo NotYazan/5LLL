@@ -113,7 +113,7 @@ return function(ctx, readFile)
         local rel = commandPath(folderName)
         local src = fetch(rel)
         if folderName == "Fruits" then
-            local need = tonumber(Store.MinFruitsVersion) or 32
+            local need = tonumber(Store.MinFruitsVersion) or 34
             local ver = moduleVersion(src, "FRUITS_VERSION")
             if not ver or ver < need then
                 if type(Store.RefetchBust) == "function" then
