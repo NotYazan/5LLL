@@ -1,6 +1,6 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "0a6a7fb" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
+local PIN = "0a6a7fb" -- must equal git commit of THIS Load.lua on GitHub; tools/Set-Pin.ps1 on pin commit
 
 --<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1
 local Release = {
@@ -60,6 +60,30 @@ local function httpGet(url)
     return body, nil
 end
 
+local function commitFromLoadUrl(url)
+    if type(url) ~= "string" then
+        return nil
+    end
+    return url:match("github%.com/[^/]+/[^/]+/([^/%?]+)/Load%.lua")
+        or url:match("github%.com/[^/]+/[^/]+/([^/%?]+)/load%.lua")
+end
+
+local requestedUrl = env.SH3DOW_BOOT_URL
+local urlCommit = commitFromLoadUrl(requestedUrl)
+store.BootRequestedUrl = requestedUrl
+store.BootUrlCommit = urlCommit
+
+if urlCommit and urlCommit:lower() ~= PIN:lower() then
+    warn(string.rep("-", 48))
+    warn("[SH3DOW] URL/PIN mismatch — modules would load from the wrong git commit.")
+    warn("[SH3DOW] HttpGet URL commit: " .. urlCommit)
+    warn("[SH3DOW] Load.lua embedded PIN: " .. PIN)
+    warn("[SH3DOW] Use ONLY this URL (must match PIN):")
+    warn(canonUrl(PIN, "Load.lua"))
+    warn(string.rep("-", 48))
+    return
+end
+
 env.SH3DOW_LOADER_SHA = PIN
 env.SH3DOW_BOOT_TOKEN = (env.SH3DOW_BOOT_TOKEN or 0) + 1
 store.Release = Release
@@ -80,6 +104,10 @@ print("[SH3DOW] Main URL (pin):")
 print(mainCanon)
 print("[SH3DOW] Copy to re-run:")
 print(store.BootRunLine)
+if type(requestedUrl) == "string" and requestedUrl ~= "" then
+    print("[SH3DOW] You requested:")
+    print(requestedUrl)
+end
 print(string.rep("-", 48))
 
 local function waitForBoot(maxSec)

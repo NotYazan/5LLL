@@ -8,8 +8,13 @@
 **One entry only:** `Load.lua` at a pinned git commit. Never save or share a shortened `Main.lua` script.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/0a6a7fb/Load.lua?_=" .. os.time()))()
+local u = "https://raw.githubusercontent.com/NotYazan/5LLL/PIN/Load.lua?_=" .. os.time()
+if type(getgenv) == "function" then getgenv().SH3DOW_BOOT_URL = u else _G.SH3DOW_BOOT_URL = u end
+print("[SH3DOW] You requested:", u)
+loadstring(game:HttpGet(u))()
 ```
+
+Replace `PIN` with the value in `Load.lua` (`local PIN`). **URL commit and `PIN` must be the same** (use the latest pin commit from this repo, not an older feature commit).
 
 Use **`Load.lua`** (capital **L**). `load.lua` can hit cache/wrong file on GitHub. Replace `PIN` with `local PIN` inside that commit’s `Load.lua`.
 

@@ -1,4 +1,5 @@
-# Sync Release.lua -> Load.lua manifest, set PIN to git HEAD. Run after version bump commit.
+﻿# After a feature commit: run this, then commit ONLY Load.lua (+ README) as pin release.
+# PIN becomes git HEAD — customer URL commit MUST match PIN inside Load.lua.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
