@@ -3,6 +3,10 @@ return function(ctx, readFile)
     local Store = ctx.Store
     Store.Commands = Store.Commands or {}
 
+    if Store.CommandsBooted == true and Store.CommandsBuildId == Store.BuildId then
+        return
+    end
+
     local function fetch(rel)
         return readFile(rel)
     end
@@ -103,11 +107,14 @@ return function(ctx, readFile)
     end
 
     local function runOne(folderName)
+        if Store.Commands[folderName] then
+            return
+        end
         local rel = commandPath(folderName)
         local src = fetch(rel)
         if folderName == "Fruits" then
             local ver = moduleVersion(src, "FRUITS_VERSION")
-            local need = tonumber(Store.MinFruitsVersion) or 20
+            local need = tonumber(Store.MinFruitsVersion) or 21
             if not ver or ver < need then
                 error(
                     string.format(
@@ -155,4 +162,7 @@ return function(ctx, readFile)
             end
         end)
     end
+
+    Store.CommandsBooted = true
+    Store.CommandsBuildId = Store.BuildId
 end

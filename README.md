@@ -15,6 +15,8 @@ After each push, replace `32d98c1` with the release commit (see `Main.lua` → `
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 
+One load per session: use the full loader from `Load.lua` (~120+ chars). A short saved script + an old `queue_on_teleport` can run 5LLL twice (different `release …` lines). Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
+
 ## Architecture
 
 | File | Role |

@@ -1,7 +1,8 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 40
+local MAIN_VERSION = 41
 -- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
 local RELEASE_SHA = "32d98c1"
+local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 
@@ -21,7 +22,59 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 20
+Store.MinFruitsVersion = 21
+local priorBuildId = Store.BuildId
+
+local function buildTeleportQueueSource()
+    local url = BOOTSTRAP_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
+    return string.format(
+        [[
+local _E = if type(getgenv) == "function" then getgenv() else _G
+local _S = _E.SH3DOW
+if type(_S) == "table" and _S.BuildId == "%s" and type(_S.Library) == "table" then
+    return
+end
+loadstring(game:HttpGet("%s?_=" .. os.time()))()
+]],
+        BUILD_ID,
+        url
+    )
+end
+
+local function registerTeleportQueue()
+    local chunk = buildTeleportQueueSource()
+    Store.TeleportQueueChunk = chunk
+    local env = if type(getgenv) == "function" then getgenv() else nil
+    local synObj = rawget(_G, "syn")
+    local flux = rawget(_G, "fluxus")
+    local clear = (env and env.clear_queue_on_teleport)
+        or (type(synObj) == "table" and synObj.clear_queue_on_teleport)
+        or (type(flux) == "table" and flux.clear_queue_on_teleport)
+    if type(clear) == "function" then
+        pcall(clear)
+    end
+    local queue = (env and env.queue_on_teleport)
+        or queue_on_teleport
+        or (type(synObj) == "table" and synObj.queue_on_teleport)
+        or (type(flux) == "table" and flux.queue_on_teleport)
+    if type(queue) ~= "function" then
+        return false
+    end
+    return pcall(queue, chunk)
+end
+
+Store.QueueTeleportBootstrap = registerTeleportQueue
+
+if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.CommandsBooted == true then
+    Store.BuildId = BUILD_ID
+    registerTeleportQueue()
+    warn("[SH3DOW] Already loaded v" .. MAIN_VERSION .. " · " .. RELEASE_SHA .. " — skipped duplicate bootstrap")
+    return Store.Library
+end
+
+Store.BuildId = BUILD_ID
+Store.CommandsBooted = false
+Store.Commands = {}
 
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
 
@@ -203,6 +256,8 @@ local ctx = {
 
 local boot = loadstring(readFile("Commands/init.lua"), "@Commands/init.lua")()
 boot(ctx, readFile)
+
+registerTeleportQueue()
 
 task.defer(function()
     layoutBottomSidebar(Window)
