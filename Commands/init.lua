@@ -98,9 +98,27 @@ return function(ctx, readFile)
         return sorted
     end
 
+    local function moduleVersion(src, key)
+        return tonumber(src:match(key .. "%s*=%s*(%d+)"))
+    end
+
     local function runOne(folderName)
         local rel = commandPath(folderName)
         local src = fetch(rel)
+        if folderName == "Fruits" then
+            local ver = moduleVersion(src, "FRUITS_VERSION")
+            local need = tonumber(Store.MinFruitsVersion) or 19
+            if not ver or ver < need then
+                error(
+                    string.format(
+                        "stale Fruits v%s (need >= %s) — executor HttpGet cache; use pinned loader in README (release %s)",
+                        tostring(ver),
+                        tostring(need),
+                        tostring(Store.ReleaseSha or "?")
+                    )
+                )
+            end
+        end
         local run = loadstring(src, "@" .. rel)()
         if type(run) ~= "function" then
             error("must return function(ctx)")

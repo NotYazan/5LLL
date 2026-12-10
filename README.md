@@ -5,13 +5,13 @@
 
 ## Load
 
-Use **`refs/heads/main`** (not `refs/tags/live` — force-moving `live` left raw CDN serving old `Main.lua`).
+Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/3ab918e/Main.lua?_=" .. os.time()))()
 ```
 
-Same as `Load.lua`. `?_=` + `os.time()` reduces executor cache hits.
+After each push, replace `3ab918e` with the release commit (see `Main.lua` → `RELEASE_SHA`). Same as `Load.lua`.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 

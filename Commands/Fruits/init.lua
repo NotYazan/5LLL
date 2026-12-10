@@ -1,6 +1,6 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 18
-local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua"
+local FRUITS_VERSION = 19
+local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/3ab918e/Main.lua"
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -830,7 +830,7 @@ return function(ctx)
         error("[SH3DOW] Fruits fly bindings failed to load")
     end
 
-    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION)
+    print("[SH3DOW] Fruits command v" .. FRUITS_VERSION .. " · ok")
 
     local tab = Window:Tab({ Title = "Fruits", Icon = "map-pin" })
     local main = tab:Section({ Title = "Map scan", Side = "Left" })

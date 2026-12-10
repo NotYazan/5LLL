@@ -1,13 +1,14 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 38
--- raw.githubusercontent.com can keep an old copy under refs/tags/live after `git push -f` on the tag.
--- refs/heads/main tracks the repo; loader and REPO_RAW must use the same ref.
-local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
+local MAIN_VERSION = 39
+-- Many executors cache HttpGet by path and ignore ?query — pin a git commit in the URL path.
+local RELEASE_SHA = "3ab918e"
+local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. RELEASE_SHA
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
@@ -18,9 +19,32 @@ _G.__SH3DOW = Store
 Store.MainVersion = MAIN_VERSION
 Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
+Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
+Store.MinFruitsVersion = 19
 
-print("[SH3DOW] Main.lua v" .. MAIN_VERSION)
+print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " · release " .. RELEASE_SHA)
+
+local function httpGet(url)
+    local ok, body = pcall(function()
+        local policy = Enum.HttpCachePolicy and Enum.HttpCachePolicy.None
+        if policy and type(HttpService.RequestAsync) == "function" then
+            local res = HttpService:RequestAsync({
+                Url = url,
+                Method = "GET",
+                CachePolicy = policy,
+            })
+            if res and res.Success and type(res.Body) == "string" then
+                return res.Body
+            end
+        end
+        return nil
+    end)
+    if ok and type(body) == "string" and body ~= "" then
+        return body
+    end
+    return game:HttpGet(url)
+end
 
 local function readFile(relativePath)
     local url = REPO_RAW
@@ -32,7 +56,7 @@ local function readFile(relativePath)
         .. tostring(os.time())
         .. "_"
         .. tostring(math.random(1, 999999))
-    return game:HttpGet(url)
+    return httpGet(url)
 end
 
 local function copy(text)
