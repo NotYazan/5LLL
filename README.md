@@ -8,14 +8,16 @@
 Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/7a1e26e/Load.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/9d7c8ca/Load.lua?_=" .. os.time()))()
 ```
 
 Or copy the full `Load.lua` from the repo (do **not** use `local x = if ...` — some executors error with `Expected identifier, got '{'`).
 
-After each push, replace `7a1e26e` with the latest commit (`Load.lua` / `EMBEDDED_RELEASE_SHA`).
+After each push, replace `9d7c8ca` with the latest commit (`Load.lua` / `EMBEDDED_RELEASE_SHA`).
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
+
+Use **only one** loader (`Load.lua` from the repo). Remove old ~110-char saves — they stack Main many times.
 
 Use **`Load.lua` from the repo** (not a shortened save): it sets `SH3DOW_LOADER_SHA`, `SH3DOW_FORCE_RELOAD`, and prints errors if `HttpGet` or `Main` fails. A ~177-char script without the commit pin often loads **cached** files and looks like “no load”. Roblox messages (`Invalid entry`, `Cloud instance`, `Infinite yield… PlayerGui Main`) are from the game, not 5LLL.
 
