@@ -8,10 +8,10 @@
 **One entry only:** `Load.lua` at a pinned git commit. Never save or share a shortened `Main.lua` script.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/2e67a38/Load.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/0a6a7fb/Load.lua?_=" .. os.time()))()
 ```
 
-Replace `PIN` with the value of `local PIN` inside that commit’s `Load.lua` (same commit as the URL path).
+Use **`Load.lua`** (capital **L**). `load.lua` can hit cache/wrong file on GitHub. Replace `PIN` with `local PIN` inside that commit’s `Load.lua`.
 
 Console must show: `Load <PIN> | Main v…` then `Main.lua v… | release <PIN>` — same pin before and after server hop.
 
