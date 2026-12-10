@@ -2,7 +2,6 @@
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
-    local Store = ctx.Store
     local Players = game:GetService("Players")
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local CollectionService = game:GetService("CollectionService")
@@ -14,8 +13,8 @@ return function(ctx)
     local HOP_COOLDOWN = 35
     local EMPTY_SCANS_BEFORE_HOP = 2
     local YIELD_EVERY = 600
-    local ESP_FOLDER = "SH3DOW-FruitsCmd"
-    local TAG = "SH3DOWFruitCmdSpot"
+    local ESP_FOLDER = "5LLL-FruitsEsp"
+    local TAG = "5LLLFruitEspMark"
 
     local loopToken = 0
     local statusParagraph
@@ -160,10 +159,6 @@ return function(ctx)
     local function sweepAll()
         stopWorker()
         sweepVisuals()
-        local sweep = (type(getgenv) == "function" and getgenv() or _G).SH3DOWSweepFruitOrphans
-        if type(sweep) == "function" then
-            pcall(sweep)
-        end
     end
 
     local function clearMarkersOnly()
@@ -262,10 +257,6 @@ return function(ctx)
         end
     end
 
-    local function genv()
-        return type(getgenv) == "function" and getgenv() or _G
-    end
-
     local function pickServerJobId()
         local urls = {
             string.format(
@@ -304,45 +295,21 @@ return function(ctx)
         return nil
     end
 
-    local function queueLoaderAfterTeleport()
-        if type(queue_on_teleport) ~= "function" then
-            return
-        end
-        local url = (type(Store) == "table" and Store.LoaderUrl) or "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"
-        local chunk = string.format('loadstring(game:HttpGet("%s"))()', url)
-        pcall(queue_on_teleport, chunk)
-    end
-
-    local function tryServerHop()
+    local function hopToServer(manual)
         if hopping then
-            return false
+            return false, "busy"
         end
-        if os.clock() - lastHopAt < HOP_COOLDOWN then
-            return false
+        if not manual and os.clock() - lastHopAt < HOP_COOLDOWN then
+            return false, "cooldown"
         end
 
         hopping = true
-        local env = genv()
-        local prep = env.SH3DOWHubPrepareServerHop or env.SH3DOWHubAutoSetupHop
-        if type(prep) == "function" then
-            pcall(prep)
-        end
-        queueLoaderAfterTeleport()
-
-        local external = env.SH3DOWServerHop
-        if type(external) == "function" then
-            local ok = external("No fruit on this server", "fruit") == true
-            if ok then
-                lastHopAt = os.clock()
-            else
-                hopping = false
-            end
-            return ok
-        end
+        setStatus("Looking for a server…")
 
         local jobId = pickServerJobId()
         local fromJob = game.JobId
         local teleported = false
+
         if jobId then
             local ok = pcall(TeleportService.TeleportToPlaceInstance, TeleportService, game.PlaceId, jobId, LocalPlayer)
             teleported = ok == true
@@ -351,14 +318,16 @@ return function(ctx)
             pcall(TeleportService.Teleport, TeleportService, game.PlaceId, LocalPlayer)
         end
 
-        task.delay(12, function()
+        task.delay(14, function()
             if game.JobId == fromJob then
                 hopping = false
+                setStatus("Hop failed — still on this server.")
+                toast("Hop", "Could not join another server yet", "Warning")
             end
         end)
 
         lastHopAt = os.clock()
-        toast("Server hop", "Joining another server…", "Info")
+        toast("Hop", "Joining another server…", "Info")
         return true
     end
 
@@ -401,7 +370,7 @@ return function(ctx)
 
                 if hopWhenEmpty and count == 0 and emptyStreak >= EMPTY_SCANS_BEFORE_HOP and not hopping then
                     setStatus("No fruits — changing server…")
-                    tryServerHop()
+                    hopToServer(false)
                 end
 
                 for _ = 1, SCAN_SECONDS do
@@ -479,6 +448,22 @@ return function(ctx)
             sweepVisuals()
             setStatus("Cleared client fruit markers.")
             toast("Fruits", "Cleared", "Success")
+        end,
+    })
+
+    main:Button({
+        Title = "Hop",
+        Icon = "shuffle",
+        Style = "Primary",
+        Callback = function()
+            local ok, why = hopToServer(true)
+            if not ok then
+                if why == "busy" then
+                    toast("Hop", "Already trying to join a server", "Warning")
+                else
+                    toast("Hop", "Try again in a few seconds", "Warning")
+                end
+            end
         end,
     })
 end
