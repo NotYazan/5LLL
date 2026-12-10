@@ -68,16 +68,11 @@ return function(ctx, readFile)
             break
         end
 
-        if not hasDisk then
-            return active
-        end
-
         local names = {}
         for _, folder in ipairs(active) do
-            if onDisk[folder] then
-                table.insert(names, folder)
-            else
-                warn("[SH3DOW] Missing command folder on disk:", folder)
+            table.insert(names, folder)
+            if hasDisk and not onDisk[folder] then
+                warn("[SH3DOW] Command folder not on disk; loading via HTTP:", folder)
             end
         end
         return names

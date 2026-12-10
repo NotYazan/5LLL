@@ -14,23 +14,24 @@ return {
     -- أسماء المجلدات (للمرجع داخل الأوامر إذا احتجت)
     Folders = {
         Home = "Home",
-        -- Fruits = "Fruits",
+        Fruits = "Fruits",
     },
 
     -- ما يُحمَّل (أسماء مجلدات فقط)
     Active = {
         "Home",
-        -- "Fruits",
+        "Fruits",
     },
 
     -- ترتيب التبويبات (أسماء مجلدات)
     Order = {
         "Home",
-        -- "Fruits",
+        "Fruits",
     },
 
     -- يفتح فوراً بدون defer (أخف على الدخول)
     Priority = {
         Home = true,
+        Fruits = true,
     },
 }
