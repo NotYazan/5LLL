@@ -1,5 +1,5 @@
 -- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
-local _sha = "1061f27"
+local _sha = "360e579"
 local _mainVer = 59
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G

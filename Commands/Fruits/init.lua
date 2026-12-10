@@ -1,6 +1,6 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
 local FRUITS_VERSION = 38
-local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/1061f27/Main.lua"
+local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/360e579/Main.lua"
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
