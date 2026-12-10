@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 13
+local MAIN_VERSION = 14
 local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable"
 
 local OASIS_LIB =
