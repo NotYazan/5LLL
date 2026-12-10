@@ -21,3 +21,10 @@ Order = { "Home", "Fruits" },
 ## عزل
 
 لا `require` / `load` بين مجلدات الأوامر.
+
+## Lua (Solara)
+
+إذا دالة تستدعي دالة **تُعرَّف تحتها** بنفس `local function`، ممكن `attempt to call a nil value` من الـ UI.
+
+- عرّف `local foo` فوق الملف داخل `return function(ctx)`.
+- استخدم `foo = function() ... end` أو ضع المعرّف قبل أول استدعاء.

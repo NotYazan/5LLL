@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 17
+local FRUITS_VERSION = 18
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -39,6 +39,12 @@ return function(ctx)
     local hopping = false
     local lastHopAt = 0
     local watchedJobId = game.JobId
+
+    -- Declared up front so OasisUI callbacks never hit nil (Luau forward-reference rule).
+    local stopFly
+    local startFlyWorker
+    local startWorker
+    local ensureWorker
 
     local function stashRoots()
         local roots = { workspace }
@@ -274,8 +280,6 @@ return function(ctx)
         return nearest, nearestDist
     end
 
-    local startFlyWorker
-
     local function scanOnce(showMarkers)
         if showMarkers then
             clearMarkersOnly()
@@ -389,7 +393,7 @@ return function(ctx)
         return nearest, nearestDist
     end
 
-    local function stopFly()
+    stopFly = function()
         flyToken += 1
         disconnectFlyConn()
         setFlyPhysics(false)
@@ -756,9 +760,7 @@ return function(ctx)
         return scanEnabled or hopWhenEmpty
     end
 
-    local startWorker
-
-    local function ensureWorker()
+    ensureWorker = function()
         if workerNeeded() then
             startWorker()
         else
@@ -819,6 +821,13 @@ return function(ctx)
                 end
             end
         end)
+    end
+
+    if type(startWorker) ~= "function" or type(ensureWorker) ~= "function" then
+        error("[SH3DOW] Fruits worker bindings failed to load")
+    end
+    if type(startFlyWorker) ~= "function" or type(stopFly) ~= "function" then
+        error("[SH3DOW] Fruits fly bindings failed to load")
     end
 
     print("[SH3DOW] Fruits command v" .. FRUITS_VERSION)
