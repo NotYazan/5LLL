@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 31
+local MAIN_VERSION = 32
 -- Use refs/heads/main — raw .../main/... can serve a stale cached file on CDN.
 local REPO_RAW = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main"
 local BOOTSTRAP_URL = REPO_RAW .. "/Main.lua"

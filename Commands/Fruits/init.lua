@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 12
+local FRUITS_VERSION = 13
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/heads/main/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -33,6 +33,7 @@ return function(ctx)
     local flyMoveSteps = 0
     local statusParagraph
     local lastCount = -1
+    local scanEnabled = false
     local markersOn = false
     local hopWhenEmpty = false
     local emptyStreak = 0
@@ -660,18 +661,33 @@ return function(ctx)
         return true
     end
 
+    local function workerNeeded()
+        return scanEnabled or hopWhenEmpty
+    end
+
+    local function ensureWorker()
+        if workerNeeded() then
+            startWorker()
+        else
+            stopWorker()
+        end
+    end
+
     local function startWorker()
+        if not workerNeeded() then
+            return
+        end
         stopWorker()
         local token = loopToken
         task.spawn(function()
-            while token == loopToken do
+            while token == loopToken and workerNeeded() do
                 if game.JobId ~= watchedJobId then
                     watchedJobId = game.JobId
                     emptyStreak = 0
                     hopping = false
                 end
 
-                local count = scanOnce(markersOn)
+                local count = scanOnce(scanEnabled and markersOn)
                 if count > 0 then
                     emptyStreak = 0
                 elseif hopWhenEmpty then
@@ -692,7 +708,7 @@ return function(ctx)
                 end
                 setStatus(msg)
 
-                if count ~= lastCount then
+                if scanEnabled and count ~= lastCount then
                     lastCount = count
                     toast("Fruit scan", count .. " on the map", "Info")
                 end
@@ -729,20 +745,27 @@ return function(ctx)
         Content = "Counts dropped fruits every " .. SCAN_SECONDS .. "s. Clears old markers each pass.",
         Default = false,
         Callback = function(on)
+            scanEnabled = on
             if on then
                 lastCount = -1
                 emptyStreak = 0
                 watchedJobId = game.JobId
                 toast("Fruits", "Scan started", "Success")
-                startWorker()
             else
-                sweepAll()
                 lastCount = -1
-                emptyStreak = 0
-                hopping = false
-                setStatus("Off — markers and scan cache cleared.")
-                toast("Fruits", "Stopped and cleared", "Info")
+                if not hopWhenEmpty then
+                    sweepAll()
+                    emptyStreak = 0
+                    hopping = false
+                    setStatus("Off — markers and scan cache cleared.")
+                    toast("Fruits", "Stopped and cleared", "Info")
+                else
+                    clearMarkersOnly()
+                    setStatus("Scan off — hop when empty still running.")
+                    toast("Fruits", "Scan off (auto hop still on)", "Info")
+                end
             end
+            ensureWorker()
         end,
     })
 
@@ -805,12 +828,27 @@ return function(ctx)
         Title = "Hop if empty",
         Content = "After "
             .. EMPTY_SCANS_BEFORE_HOP
-            .. " scans with 0 fruits, auto hop (needs Fruit scan on).",
+            .. " checks with 0 fruits (~"
+            .. (EMPTY_SCANS_BEFORE_HOP * SCAN_SECONDS)
+            .. "s), joins another server.",
         Default = false,
         Callback = function(on)
-            hopWhenEmpty = on
-            if not on then
-                emptyStreak = 0
+            hopWhenEmpty = on == true
+            emptyStreak = 0
+            watchedJobId = game.JobId
+            if hopWhenEmpty then
+                toast("Hop", "Auto hop on", "Success")
+                setStatus("Hop when empty: scanning…")
+                ensureWorker()
+            else
+                toast("Hop", "Auto hop off", "Info")
+                if not scanEnabled then
+                    stopWorker()
+                    hopping = false
+                    setStatus("Auto hop off.")
+                else
+                    ensureWorker()
+                end
             end
         end,
     })
