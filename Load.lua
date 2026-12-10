@@ -1,6 +1,6 @@
--- One loader per session. Do not also run short saved scripts (they stack Main).
+-- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
 local _sha = "1061f27"
-local _mainVer = 58
+local _mainVer = 59
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
 if type(getgenv) == "function" then
@@ -9,13 +9,28 @@ end
 local store = env.SH3DOW or {}
 env.SH3DOW = store
 env.SH3DOW_LOADER_SHA = _sha
+env.SH3DOW_BOOT_TOKEN = (env.SH3DOW_BOOT_TOKEN or 0) + 1
+
+local function waitForBoot(maxSec)
+    local deadline = os.clock() + maxSec
+    while store._BootInProgress == true and os.clock() < deadline do
+        task.wait(0.05)
+    end
+end
 
 if store._BootInProgress == true then
-    return warn("[SH3DOW] Main is already loading - wait")
+    waitForBoot(10)
 end
-if store.BuildId == _buildId and store.CommandsBooted == true and type(store.Library) == "table" then
-    return warn("[SH3DOW] Already loaded v" .. _mainVer .. " - press Insert (rejoin to reload)")
+
+if type(store.ShutdownAll) == "function" then
+    warn("[SH3DOW] Reloading (v" .. _mainVer .. ") - closing previous session...")
+    pcall(store.ShutdownAll)
+    task.wait(0.15)
+else
+    store._BootInProgress = false
+    store.CommandsBooted = false
 end
+
 if type(store.BuildId) == "string" and store.BuildId ~= "" and store.BuildId ~= _buildId then
     env.SH3DOW_FORCE_RELOAD = true
 end

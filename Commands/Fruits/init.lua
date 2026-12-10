@@ -862,6 +862,13 @@ return function(ctx)
         end
     end
 
+    local function shutdownFruits()
+        stopWorker()
+        stopFly()
+        hopping = false
+        sweepVisuals()
+    end
+
     local function sweepAll()
         stopWorker()
         stopFly()
@@ -2191,6 +2198,10 @@ return function(ctx)
             writePrefs()
         end,
     })
+
+    if type(Store.RegisterUnload) == "function" then
+        Store.RegisterUnload("Fruits", shutdownFruits)
+    end
 
     task.defer(function()
         if scanEnabled or hopWhenEmpty or markersOn then

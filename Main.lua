@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 58
+local MAIN_VERSION = 59
 local EMBEDDED_RELEASE_SHA = "1061f27"
 
 local OASIS_LIB =
@@ -27,26 +27,42 @@ Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
 Store.MinFruitsVersion = 38
+Store.Unloaders = Store.Unloaders or {}
+
+function Store.RegisterUnload(name, fn)
+    if type(name) == "string" and type(fn) == "function" then
+        Store.Unloaders[name] = fn
+    end
+end
+
+function Store.ShutdownAll()
+    local unloaders = Store.Unloaders
+    if type(unloaders) == "table" then
+        for _, fn in pairs(unloaders) do
+            pcall(fn)
+        end
+        table.clear(unloaders)
+    end
+    if type(Store.Library) == "table" and type(Store.Library.Unload) == "function" then
+        pcall(function()
+            Store.Library:Unload()
+        end)
+    end
+    Store.Window = nil
+    Store.Library = nil
+    Store.Commands = {}
+    Store.CommandsBooted = false
+    Store.CommandsBuildId = nil
+    Store._BootInProgress = false
+end
+
 local priorBuildId = Store.BuildId
 local forceReload = Env.SH3DOW_FORCE_RELOAD == true
 if forceReload then
     Env.SH3DOW_FORCE_RELOAD = false
-    if priorBuildId ~= BUILD_ID then
-        Store.CommandsBooted = false
-        priorBuildId = nil
-    elseif type(Store.Library) == "table" and type(Store.Library.Unload) == "function" then
-        pcall(function()
-            Store.Library:Unload()
-        end)
-        Store.CommandsBooted = false
-        priorBuildId = nil
-    end
 end
 
-if Store._BootInProgress == true then
-    warn("[SH3DOW] Main bootstrap already running - ignored extra execute")
-    return Store.Library
-end
+local bootToken = tonumber(Env.SH3DOW_BOOT_TOKEN) or 0
 
 local function tryShowWindow()
     local win = Store.Window
@@ -61,6 +77,18 @@ local function tryShowWindow()
         end
     end
 end
+
+if Store._BootInProgress == true and bootToken <= (Store._BootToken or 0) and bootToken > 0 then
+    warn("[SH3DOW] Older boot ignored (newer load in progress)")
+    return Store.Library
+end
+
+if Store.Library or Store.CommandsBooted == true or priorBuildId ~= nil then
+    warn("[SH3DOW] Hot reload - shutting down previous session")
+    Store.ShutdownAll()
+end
+
+Store._BootToken = bootToken
 
 local function buildTeleportQueueSource()
     local url = LOADER_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
@@ -109,20 +137,6 @@ local function registerTeleportQueue()
 end
 
 Store.QueueTeleportBootstrap = registerTeleportQueue
-
-if priorBuildId == BUILD_ID and type(Store.Library) == "table" and Store.CommandsBooted == true then
-    Store.BuildId = BUILD_ID
-    registerTeleportQueue()
-    tryShowWindow()
-    warn(
-        "[SH3DOW] Already loaded v"
-            .. MAIN_VERSION
-            .. " | "
-            .. RELEASE_SHA
-            .. " - skipped duplicate (rejoin to cold load, or set SH3DOW_FORCE_RELOAD = true)"
-    )
-    return Store.Library
-end
 
 Store._BootInProgress = true
 Store.BuildId = BUILD_ID
@@ -219,12 +233,6 @@ local function toast(title, content, kind)
     end
 end
 
-if Store.Library and type(Store.Library.Unload) == "function" then
-    pcall(function()
-        Store.Library:Unload()
-    end)
-end
-
 local Library
 local okUi, uiErr = pcall(function()
     Library = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
@@ -290,8 +298,8 @@ local function layoutBottomSidebar(win)
 end
 
 local Window = Library:CreateWindow({
-    Title = "SH3DOW",
-    Subtitle = "sh3dow.store",
+    Title = "SH3DOW v" .. tostring(MAIN_VERSION),
+    Subtitle = "sh3dow.store | " .. RELEASE_SHA,
     Icon = "ghost",
     Folder = "SH3DOW",
     Theme = "Midnight",
