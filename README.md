@@ -6,8 +6,10 @@
 ## Load (fixed)
 
 ```lua
-loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable/Main.lua"))()
+loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/NotYazan/5LLL@main/Main.lua"))()
 ```
+
+Use `@main` (or a commit SHA). jsDelivr can keep an old `@stable` file after the tag moves.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…`
 

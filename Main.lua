@@ -1,6 +1,8 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 15
-local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@stable"
+local MAIN_VERSION = 16
+-- jsDelivr keeps an old copy after moving the @stable tag; @main (or a commit SHA) is fresh.
+local CDN_REF = "main"
+local STABLE_BASE = "https://cdn.jsdelivr.net/gh/NotYazan/5LLL@" .. CDN_REF
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
