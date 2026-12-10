@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 38
+local FRUITS_VERSION = 39
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/360e579/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -1489,11 +1489,17 @@ return function(ctx)
     local function findFlyTarget()
         local stashes = stashList()
         if validFlyTarget(lastScanObject, lastScanPart, stashes) then
-            local hrp = rootPart()
-            local dist = hrp and (hrp.Position - lastScanPart.Position).Magnitude or 0
-            return lastScanObject, lastScanPart, dist
+            return lastScanObject, lastScanPart
         end
-        return findNearestFruit()
+        local object = findNearestFruit()
+        if typeof(object) ~= "Instance" then
+            return nil, nil
+        end
+        local part = fruitPart(object)
+        if not part or not part.Parent then
+            return nil, nil
+        end
+        return object, part
     end
 
     local function shortFruitName(object)
@@ -1533,8 +1539,12 @@ return function(ctx)
                 end
                 if not rootPart() then
                     task.wait(0.3)
-                elseif os.clock() >= nextFind or not targetObject or not targetObject.Parent then
+                elseif os.clock() >= nextFind or typeof(targetObject) ~= "Instance" or not targetObject.Parent then
                     targetObject, targetPart = findFlyTarget()
+                    if typeof(targetObject) ~= "Instance" or typeof(targetPart) ~= "Instance" then
+                        targetObject = nil
+                        targetPart = nil
+                    end
                     nextFind = os.clock() + FLY_FIND_EVERY
                     if not targetPart then
                         pushFlyStatus("Fly: no target")

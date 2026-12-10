@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 59
+local MAIN_VERSION = 60
 local EMBEDDED_RELEASE_SHA = "360e579"
 
 local OASIS_LIB =
@@ -26,7 +26,7 @@ Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
-Store.MinFruitsVersion = 38
+Store.MinFruitsVersion = 39
 Store.Unloaders = Store.Unloaders or {}
 
 function Store.RegisterUnload(name, fn)
@@ -62,7 +62,17 @@ if forceReload then
     Env.SH3DOW_FORCE_RELOAD = false
 end
 
+if tonumber(Env.SH3DOW_BOOT_TOKEN) == nil or Env.SH3DOW_BOOT_TOKEN == 0 then
+    Env.SH3DOW_BOOT_TOKEN = (Env.SH3DOW_BOOT_TOKEN or 0) + 1
+end
 local bootToken = tonumber(Env.SH3DOW_BOOT_TOKEN) or 0
+
+if Store._BootInProgress == true then
+    local deadline = os.clock() + 12
+    while Store._BootInProgress == true and os.clock() < deadline do
+        task.wait(0.05)
+    end
+end
 
 local function tryShowWindow()
     local win = Store.Window
