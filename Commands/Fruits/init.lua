@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 27
+local FRUITS_VERSION = 28
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/2f2d8de/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -25,6 +25,7 @@ return function(ctx)
     local loopToken = 0
     local flyToken = 0
     local flyEnabled = false
+    local collectEnabled = false
     local flyConn = nil
     local flyActiveRelease = nil
     local statusParagraph
@@ -39,7 +40,7 @@ return function(ctx)
     local PREFS_PATH = "SH3DOW/fruits_prefs.json"
 
     local function readPrefs()
-        local out = { scan = false, markers = false, fly = false, hopEmpty = false }
+        local out = { scan = false, markers = false, fly = false, hopEmpty = false, collect = false }
         if type(Store.FruitsPrefs) == "table" then
             for key, default in pairs(out) do
                 if Store.FruitsPrefs[key] ~= nil then
@@ -70,6 +71,7 @@ return function(ctx)
             markers = markersOn,
             fly = flyEnabled,
             hopEmpty = hopWhenEmpty,
+            collect = collectEnabled,
         }
         if type(writefile) == "function" then
             if type(makefolder) == "function" then
@@ -84,6 +86,7 @@ return function(ctx)
     markersOn = prefs.markers
     flyEnabled = prefs.fly
     hopWhenEmpty = prefs.hopEmpty
+    collectEnabled = prefs.collect
 
     -- Declared up front so OasisUI callbacks never hit nil (Luau forward-reference rule).
     local stopFly
@@ -157,6 +160,117 @@ return function(ctx)
             return true
         end
         return false
+    end
+
+    local function heldFruitTools()
+        local set = {}
+        for _, holder in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
+            if holder then
+                for _, child in ipairs(holder:GetChildren()) do
+                    if child:IsA("Tool") then
+                        if child:FindFirstChild("Fruit") or string.find(string.lower(child.Name), "fruit", 1, true) then
+                            set[child] = true
+                        end
+                    end
+                end
+            end
+        end
+        return set
+    end
+
+    local function newFruitInInventory(before)
+        for tool in pairs(heldFruitTools()) do
+            if not before[tool] then
+                return tool
+            end
+        end
+        return nil
+    end
+
+    local function fruitTouchParts(fruit)
+        local list, seen = {}, {}
+        local function add(part)
+            if part and part:IsA("BasePart") and not seen[part] then
+                seen[part] = true
+                list[#list + 1] = part
+            end
+        end
+        if fruit:IsA("BasePart") then
+            add(fruit)
+        end
+        add(fruit:FindFirstChild("Handle"))
+        add(fruit:FindFirstChild("Fruit"))
+        for _, child in ipairs(fruit:GetDescendants()) do
+            if child:IsA("BasePart") then
+                add(child)
+            end
+        end
+        return list
+    end
+
+    local function touchFruitForPickup(fruit, root)
+        local parts = fruitTouchParts(fruit)
+        if #parts == 0 or not root then
+            return false
+        end
+        local wasAnchored = root.Anchored
+        root.Anchored = true
+        for _, part in ipairs(parts) do
+            if part.Parent and part:IsDescendantOf(workspace) then
+                root.CFrame = part.CFrame
+                root.AssemblyLinearVelocity = Vector3.zero
+                local touch = firetouchinterest
+                    or (type(syn) == "table" and syn.firetouchinterest)
+                    or (type(fluxus) == "table" and fluxus.firetouchinterest)
+                if type(touch) == "function" then
+                    pcall(touch, root, part, 0)
+                    task.wait(0.05)
+                    pcall(touch, root, part, 1)
+                end
+            end
+        end
+        root.Anchored = wasAnchored
+        for _, child in ipairs(fruit:GetDescendants()) do
+            if child:IsA("ProximityPrompt") and type(fireproximityprompt) == "function" then
+                pcall(fireproximityprompt, child)
+                break
+            end
+            if child:IsA("ClickDetector") and type(fireclickdetector) == "function" then
+                pcall(fireclickdetector, child)
+                break
+            end
+        end
+        return true
+    end
+
+    local function tryPickupFruit(fruit)
+        if not collectEnabled or not fruit then
+            return false, "off"
+        end
+        if not fruit.Parent then
+            return false, "gone"
+        end
+        local before = heldFruitTools()
+        local root = rootPart()
+        if not root then
+            return false, "no_char"
+        end
+        for _ = 1, 5 do
+            if not fruit.Parent then
+                local early = newFruitInInventory(before)
+                if early then
+                    return true, early.Name
+                end
+                return true, "gone"
+            end
+            touchFruitForPickup(fruit, root)
+            task.wait(0.12)
+            local got = newFruitInInventory(before)
+            if got then
+                return true, got.Name
+            end
+        end
+        return false, "no_pickup"
     end
 
     local function fruitPart(object)
@@ -850,7 +964,16 @@ return function(ctx)
                         flyActiveRelease = release
                     end
                     if arrived then
-                        toast("Fly", "Arrived at fruit", "Success")
+                        local picked, pickNote = false, ""
+                        if collectEnabled and targetObject then
+                            picked, pickNote = tryPickupFruit(targetObject)
+                        end
+                        if picked and pickNote ~= "gone" and pickNote ~= "off" then
+                            toast("Bag", "Picked: " .. tostring(pickNote), "Success")
+                            setStatus3("Bag", tostring(pickNote), hopStatusWord())
+                        else
+                            toast("Fly", "Arrived at fruit", "Success")
+                        end
                         releaseFlyHold()
                         targetObject = nil
                         targetPart = nil
@@ -1270,6 +1393,18 @@ return function(ctx)
                 stopFly()
                 toast("Fly", "Stopped", "Info")
             end
+            writePrefs()
+        end,
+    })
+
+    main:Toggle({
+        Title = "To bag",
+        Flag = "sh3dow_fruits_collect",
+        Tooltip = "After fly arrives, touch fruit into your backpack",
+        Default = collectEnabled,
+        Callback = function(on)
+            collectEnabled = on == true
+            toast("Bag", collectEnabled and "Auto pickup on" or "Auto pickup off", collectEnabled and "Success" or "Info")
             writePrefs()
         end,
     })

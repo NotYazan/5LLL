@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 48
+local MAIN_VERSION = 49
 local EMBEDDED_RELEASE_SHA = "2f2d8de"
 
 local OASIS_LIB =
@@ -14,6 +14,37 @@ local Store = Env.SH3DOW or {}
 Env.SH3DOW = Store
 _G.__SH3DOW = Store
 
+local function clearConsole()
+    local tries = {
+        function()
+            if type(rconsoleclear) == "function" then
+                rconsoleclear()
+            end
+        end,
+        function()
+            if type(clearconsole) == "function" then
+                clearconsole()
+            end
+        end,
+        function()
+            if type(cleardrawcache) == "function" then
+                cleardrawcache()
+            end
+        end,
+        function()
+            local synObj = rawget(_G, "syn")
+            if type(synObj) == "table" and type(synObj.console_clear) == "function" then
+                synObj.console_clear()
+            end
+        end,
+    }
+    for _, fn in ipairs(tries) do
+        pcall(fn)
+    end
+end
+
+clearConsole()
+
 local loaderSha = Env.SH3DOW_LOADER_SHA
 local RELEASE_SHA = if type(loaderSha) == "string" and loaderSha:match("^[%w]+$") then loaderSha else EMBEDDED_RELEASE_SHA
 local BUILD_ID = tostring(MAIN_VERSION) .. ":" .. RELEASE_SHA
@@ -24,7 +55,7 @@ Store.FileCache = {}
 Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
-Store.MinFruitsVersion = 27
+Store.MinFruitsVersion = 28
 local priorBuildId = Store.BuildId
 
 local function buildTeleportQueueSource()
