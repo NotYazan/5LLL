@@ -8,7 +8,7 @@
 Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/68ac950/Load.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/afdb66c/Load.lua?_=" .. os.time()))()
 ```
 
 Or copy the full `Load.lua` from the repo (do **not** use `local x = if ...` — some executors error with `Expected identifier, got '{'`).
