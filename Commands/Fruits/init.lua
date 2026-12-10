@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 3
+local FRUITS_VERSION = 4
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -258,6 +258,21 @@ return function(ctx)
         end
     end
 
+    local function httpGet(url)
+        local ok, body = pcall(game.HttpGet, game, url)
+        if ok and type(body) == "string" and body ~= "" then
+            return body
+        end
+        local req = request or http_request or (syn and syn.request)
+        if req then
+            local rok, res = pcall(req, { Url = url, Method = "GET" })
+            if rok and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" then
+                return res.Body
+            end
+        end
+        return nil
+    end
+
     local function pickServerJobId()
         local urls = {
             string.format(
@@ -270,8 +285,8 @@ return function(ctx)
             ),
         }
         for _, url in ipairs(urls) do
-            local okBody, body = pcall(game.HttpGet, game, url)
-            if okBody and type(body) == "string" and body ~= "" then
+            local body = httpGet(url)
+            if body then
                 local okJson, data = pcall(HttpService.JSONDecode, HttpService, body)
                 if okJson and type(data) == "table" and type(data.data) == "table" then
                     local choices = {}
@@ -296,6 +311,154 @@ return function(ctx)
         return nil
     end
 
+    local cachedHopRemote = nil
+    local function findGameHopRemote()
+        if cachedHopRemote == false then
+            return nil
+        end
+        if typeof(cachedHopRemote) == "Instance" then
+            return cachedHopRemote
+        end
+        local roots = { ReplicatedStorage, game:GetService("StarterGui") }
+        for _, root in ipairs(roots) do
+            for _, inst in ipairs(root:GetDescendants()) do
+                if inst:IsA("RemoteEvent") or inst:IsA("RemoteFunction") then
+                    local lower = string.lower(inst.Name)
+                    local looksHop = (string.find(lower, "server", 1, true) and string.find(lower, "teleport", 1, true))
+                        or string.find(lower, "serverhop", 1, true)
+                        or lower == "hop"
+                    if looksHop then
+                        cachedHopRemote = inst
+                        return inst
+                    end
+                end
+            end
+        end
+        cachedHopRemote = false
+        return nil
+    end
+
+    local function tryServerBrowser(jobId)
+        local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
+        if not browser or not browser:IsA("RemoteFunction") then
+            return false
+        end
+        if jobId then
+            return pcall(browser.InvokeServer, browser, "teleport", jobId) == true
+        end
+        for page = 1, 8 do
+            local okPage, servers = pcall(browser.InvokeServer, browser, page)
+            if not okPage or type(servers) ~= "table" then
+                break
+            end
+            for id, info in pairs(servers) do
+                if type(id) == "string" and id ~= game.JobId and #id > 8 then
+                    local count = type(info) == "table" and tonumber(info.Count or info.count or info.playing)
+                    local max = type(info) == "table" and tonumber(info.Max or info.max or info.maxPlayers)
+                    if not max or not count or count < max then
+                        if pcall(browser.InvokeServer, browser, "teleport", id) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local function tryGameRemoteHop(jobId)
+        local remote = findGameHopRemote()
+        if not remote then
+            return false
+        end
+        local tries = {
+            function()
+                if remote:IsA("RemoteFunction") then
+                    return remote:InvokeServer(jobId)
+                end
+                remote:FireServer(jobId)
+            end,
+            function()
+                if remote:IsA("RemoteFunction") then
+                    return remote:InvokeServer(game.PlaceId, jobId)
+                end
+                remote:FireServer(game.PlaceId, jobId)
+            end,
+            function()
+                if remote:IsA("RemoteFunction") then
+                    return remote:InvokeServer("Hop", jobId)
+                end
+                remote:FireServer("Hop", jobId)
+            end,
+        }
+        for _, fn in ipairs(tries) do
+            local ok = pcall(fn)
+            if ok then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function tryTeleportAsync(jobId)
+        local opts = Instance.new("TeleportOptions")
+        if jobId then
+            opts.ServerInstanceId = jobId
+        end
+        local ok = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, { LocalPlayer }, opts)
+        return ok == true
+    end
+
+    local function tryPromptTeleport(jobId)
+        if type(TeleportService.PromptTeleport) ~= "function" or not jobId then
+            return false
+        end
+        local opts = Instance.new("TeleportOptions")
+        opts.ServerInstanceId = jobId
+        return pcall(TeleportService.PromptTeleport, TeleportService, game.PlaceId, { LocalPlayer }, opts) == true
+    end
+
+    local function tryLegacyTeleport(jobId)
+        if jobId then
+            local okInst = pcall(
+                TeleportService.TeleportToPlaceInstance,
+                TeleportService,
+                game.PlaceId,
+                jobId,
+                LocalPlayer
+            )
+            if okInst then
+                return true
+            end
+        end
+        return pcall(TeleportService.Teleport, TeleportService, game.PlaceId, LocalPlayer) == true
+    end
+
+    local function runHopAttempts(manual, jobId)
+        if tryServerBrowser(jobId) then
+            return true, "server browser"
+        end
+        if tryServerBrowser(nil) then
+            return true, "server browser"
+        end
+        if tryGameRemoteHop(jobId) then
+            return true, "game remote"
+        end
+        if jobId and tryTeleportAsync(jobId) then
+            return true, "async"
+        end
+        if not manual and tryTeleportAsync(nil) then
+            return true, "async-random"
+        end
+        if manual and tryPromptTeleport(jobId) then
+            return true, "prompt"
+        end
+        if tryLegacyTeleport(manual and jobId or nil) then
+            return true, "legacy"
+        end
+        return false, "blocked"
+    end
+
     local function hopToServer(manual)
         if hopping then
             return false, "busy"
@@ -306,29 +469,37 @@ return function(ctx)
 
         hopping = true
         setStatus("Looking for a server…")
+        lastHopAt = os.clock()
 
-        local jobId = pickServerJobId()
-        local fromJob = game.JobId
-        local teleported = false
-
-        if jobId then
-            local ok = pcall(TeleportService.TeleportToPlaceInstance, TeleportService, game.PlaceId, jobId, LocalPlayer)
-            teleported = ok == true
-        end
-        if not teleported then
-            pcall(TeleportService.Teleport, TeleportService, game.PlaceId, LocalPlayer)
-        end
-
-        task.delay(14, function()
-            if game.JobId == fromJob then
-                hopping = false
-                setStatus("Hop failed — still on this server.")
-                toast("Hop", "Could not join another server yet", "Warning")
+        task.spawn(function()
+            local fromJob = game.JobId
+            local jobId = pickServerJobId()
+            toast("Hop", "Joining another server…", "Info")
+            local ok, mode = runHopAttempts(manual, jobId)
+            if not ok and not jobId and ReplicatedStorage:FindFirstChild("__ServerBrowser") then
+                ok, mode = runHopAttempts(manual, nil)
             end
+
+            task.wait(14)
+            if game.JobId ~= fromJob then
+                hopping = false
+                return
+            end
+
+            hopping = false
+            if ok and mode == "prompt" then
+                setStatus("Confirm the Roblox teleport popup.")
+                return
+            end
+
+            setStatus("Hop blocked (773 / token). Game must allow teleport.")
+            toast(
+                "Hop",
+                "Blox Fruits blocks script teleports. Use in-game server list or another hop method.",
+                "Warning"
+            )
         end)
 
-        lastHopAt = os.clock()
-        toast("Hop", "Joining another server…", "Info")
         return true
     end
 
