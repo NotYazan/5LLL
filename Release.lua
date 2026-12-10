@@ -5,6 +5,6 @@
 ]]
 return {
     Repo = "NotYazan/5LLL",
-    MainVersion = 64,
+    MainVersion = 65,
     MinFruitsVersion = 43,
 }

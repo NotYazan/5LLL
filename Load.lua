@@ -1,12 +1,12 @@
 -- Only supported entry. Do not HttpGet Main.lua directly.
 local REPO = "NotYazan/5LLL"
-local PIN = "2e67a38" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
+local PIN = "2bf2d3b" -- git commit for Main + modules; tools/Set-Pin.ps1 after each release
 
 --<RELEASE_MANIFEST> sync from Release.lua via tools/Set-Pin.ps1
 local Release = {
 
     Repo = "NotYazan/5LLL",
-    MainVersion = 64,
+    MainVersion = 65,
     MinFruitsVersion = 43,
 }
 --</RELEASE_MANIFEST>
@@ -30,15 +30,12 @@ end
 local mainVer = Release.MainVersion
 local buildId = tostring(mainVer) .. ":" .. PIN
 
+local function canonUrl(commit, relativePath)
+    return "https://raw.githubusercontent.com/" .. REPO .. "/" .. commit .. "/" .. relativePath
+end
+
 local function rawUrl(commit, relativePath)
-    return "https://raw.githubusercontent.com/"
-        .. REPO
-        .. "/"
-        .. commit
-        .. "/"
-        .. relativePath
-        .. "?_="
-        .. tostring(os.time())
+    return canonUrl(commit, relativePath) .. "?_=" .. tostring(os.time())
 end
 
 local function isBadHttpBody(body)
@@ -69,15 +66,21 @@ store.Release = Release
 store.LoaderCommit = PIN
 store.SessionMainVersion = math.max(tonumber(store.SessionMainVersion) or 0, mainVer)
 
-warn(
-    "[SH3DOW] Load "
-        .. PIN
-        .. " | Main v"
-        .. mainVer
-        .. " | Fruits>="
-        .. tostring(Release.MinFruitsVersion or "?")
-        .. " | delete old ~110-char scripts"
-)
+local loaderCanon = canonUrl(PIN, "Load.lua")
+local mainCanon = canonUrl(PIN, "Main.lua")
+store.BootLoaderUrl = loaderCanon
+store.BootMainUrl = mainCanon
+store.BootRunLine = 'loadstring(game:HttpGet("' .. loaderCanon .. '?_=" .. os.time()))()'
+
+print(string.rep("-", 48))
+print("[SH3DOW] Boot | pin " .. PIN .. " | Main v" .. mainVer .. " | Fruits>=" .. tostring(Release.MinFruitsVersion or "?"))
+print("[SH3DOW] Load URL:")
+print(loaderCanon)
+print("[SH3DOW] Main URL (pin):")
+print(mainCanon)
+print("[SH3DOW] Copy to re-run:")
+print(store.BootRunLine)
+print(string.rep("-", 48))
 
 local function waitForBoot(maxSec)
     local deadline = os.clock() + maxSec

@@ -203,6 +203,13 @@ end
 
 print(string.rep("-", 48))
 print("[SH3DOW] Main.lua v" .. MAIN_VERSION .. " | release " .. RELEASE_SHA)
+if type(Store.BootLoaderUrl) == "string" and Store.BootLoaderUrl ~= "" then
+    print("[SH3DOW] Booted from Load:")
+    print(Store.BootLoaderUrl)
+elseif type(Store.LoaderUrl) == "string" then
+    print("[SH3DOW] Loader (expected):")
+    print(Store.LoaderUrl:match("^[^?]+") or Store.LoaderUrl)
+end
 print(string.rep("-", 48))
 
 Store.HttpBust = tostring(os.time()) .. "_" .. tostring(math.random(1, 999999))
