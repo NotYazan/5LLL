@@ -1,4 +1,4 @@
-local _sha = "1d01b44"
+local _sha = "cc9bab6"
 if type(getgenv) == "function" then
     getgenv().SH3DOW_LOADER_SHA = _sha
 end
