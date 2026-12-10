@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 16
+local FRUITS_VERSION = 17
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/refs/tags/live/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -756,6 +756,8 @@ return function(ctx)
         return scanEnabled or hopWhenEmpty
     end
 
+    local startWorker
+
     local function ensureWorker()
         if workerNeeded() then
             startWorker()
@@ -764,7 +766,7 @@ return function(ctx)
         end
     end
 
-    local function startWorker()
+    startWorker = function()
         if not workerNeeded() then
             return
         end
