@@ -1,6 +1,7 @@
 -- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
-local _sha = "28a8715"
-local _mainVer = 62
+-- _sha MUST be the git commit that contains this file + Main.lua (same pin for hop queue).
+local _sha = "4794a08"
+local _mainVer = 63
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
 if type(getgenv) == "function" then
@@ -10,8 +11,13 @@ local store = env.SH3DOW or {}
 env.SH3DOW = store
 env.SH3DOW_LOADER_SHA = _sha
 env.SH3DOW_BOOT_TOKEN = (env.SH3DOW_BOOT_TOKEN or 0) + 1
+store.LoaderCommit = _sha
+local prevFloor = tonumber(store.SessionMainVersion) or 0
+if _mainVer > prevFloor then
+    store.SessionMainVersion = _mainVer
+end
 
-warn("[SH3DOW] Load pin " .. _sha .. " (Main v" .. _mainVer .. ")")
+warn("[SH3DOW] Load pin " .. _sha .. " (Main v" .. _mainVer .. ") — only this URL, no Main.lua shortcut")
 
 local function waitForBoot(maxSec)
     local deadline = os.clock() + maxSec

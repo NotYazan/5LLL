@@ -8,12 +8,12 @@
 Executors often cache `HttpGet` **without** the `?query` — `Main` may be new while `Commands/Fruits` stays old. **Pin the git commit** in the path (update `RELEASE_SHA` in `Main.lua` each release).
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/28a8715/Load.lua?_=" .. os.time()))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/NotYazan/5LLL/PIN_SHA/Load.lua?_=" .. os.time()))()
 ```
 
 Or copy the full `Load.lua` from the repo (do **not** use `local x = if ...` — some executors error with `Expected identifier, got '{'`).
 
-After each push, replace `28a8715` with the latest pin commit (`Load.lua` / `EMBEDDED_RELEASE_SHA`).
+Replace `PIN_SHA` with the commit in `Load.lua` `local _sha` (must match the URL path). Never use `Main.lua` in the executor — hop reloads **the same** `Load.lua` commit only.
 
 **Menu key:** `Insert` · Console: `[SH3DOW] Main.lua v…` · `Fruits command v…`
 

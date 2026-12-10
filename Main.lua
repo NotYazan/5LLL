@@ -1,6 +1,6 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 62
-local EMBEDDED_RELEASE_SHA = "28a8715"
+local MAIN_VERSION = 63
+local EMBEDDED_RELEASE_SHA = "4794a08"
 
 local OASIS_LIB =
     "https://raw.githubusercontent.com/Mold53/OasisUI/v1.14.0/dist/OasisUI.lua"
@@ -54,6 +54,7 @@ function Store.ShutdownAll()
     Store.CommandsBooted = false
     Store.CommandsBuildId = nil
     Store._BootInProgress = false
+    -- SessionMainVersion, LoaderCommit, ReleaseSha: keep across reload (downgrade guard)
 end
 
 local priorBuildId = Store.BuildId
@@ -102,6 +103,23 @@ end
 
 Store._BootToken = bootToken
 
+local sessionFloor = tonumber(Store.SessionMainVersion) or 0
+if MAIN_VERSION < sessionFloor then
+    warn(
+        "[SH3DOW] DOWNGRADE BLOCKED: this Main is v"
+            .. MAIN_VERSION
+            .. " but session requires >= v"
+            .. sessionFloor
+            .. ". Run Load.lua from GitHub pin "
+            .. tostring(Store.LoaderCommit or EMBEDDED_RELEASE_SHA)
+            .. " only."
+    )
+    Store._BootInProgress = false
+    return Store.Library
+end
+Store.SessionMainVersion = math.max(sessionFloor, MAIN_VERSION)
+Store.LoaderCommit = if type(loaderSha) == "string" and loaderSha ~= "" then loaderSha else Store.LoaderCommit
+
 local function buildTeleportQueueSource()
     return string.format(
         [[
@@ -116,6 +134,11 @@ if type(_S) == "table" and _S._BootInProgress == true then
 end
 _E.SH3DOW_LOADER_SHA = "%s"
 local _pin = "%s"
+local _floor = %d
+if type(_S) == "table" then
+    _S.SessionMainVersion = math.max(tonumber(_S.SessionMainVersion) or 0, _floor)
+    _S.LoaderCommit = _pin
+end
 local _url = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. _pin .. "/Load.lua?_=" .. os.time()
 pcall(function()
     loadstring(game:HttpGet(_url))()
@@ -123,7 +146,8 @@ end)
 ]],
         BUILD_ID,
         RELEASE_SHA,
-        RELEASE_SHA
+        RELEASE_SHA,
+        MAIN_VERSION
     )
 end
 
@@ -160,15 +184,17 @@ local function endBoot()
     Store._BootInProgress = false
 end
 
-if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
+if type(loaderSha) ~= "string" or loaderSha == "" then
+    warn("[SH3DOW] Start via Load.lua only — direct Main.lua is unsupported for releases.")
+elseif loaderSha ~= EMBEDDED_RELEASE_SHA then
     warn(
-        "[SH3DOW] STALE LOADER: pin "
-            .. tostring(loaderSha)
-            .. " but this Main is "
-            .. RELEASE_SHA
+        "[SH3DOW] PIN MISMATCH: loader "
+            .. loaderSha
+            .. " vs release "
+            .. EMBEDDED_RELEASE_SHA
             .. " (v"
             .. MAIN_VERSION
-            .. "). Delete the ~110-char script; use only Load.lua from GitHub."
+            .. "). Use one GitHub commit for Load.lua URL."
     )
 end
 

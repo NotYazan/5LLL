@@ -1,6 +1,6 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
 local FRUITS_VERSION = 43
-local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/28a8715/Main.lua"
+local DEFAULT_LOADER = "https://raw.githubusercontent.com/NotYazan/5LLL/4794a08/Load.lua"
 return function(ctx)
     local Window = ctx.Window
     local toast = ctx.toast
@@ -1956,9 +1956,10 @@ return function(ctx)
         if type(Store.QueueTeleportBootstrap) == "function" then
             return Store.QueueTeleportBootstrap() == true
         end
-        local url = (type(Store) == "table" and Store.LoaderUrl)
-            or (type(Store) == "table" and Store.BootstrapUrl)
-            or DEFAULT_BOOTSTRAP
+        local pin = type(Store) == "table" and Store.LoaderCommit
+        local url = (pin and ("https://raw.githubusercontent.com/NotYazan/5LLL/" .. pin .. "/Load.lua"))
+            or (type(Store) == "table" and Store.LoaderUrl)
+            or DEFAULT_LOADER
         local chunk = string.format('loadstring(game:HttpGet("%s?_=" .. os.time()))()', url)
         local queue = queue_on_teleport
             or (type(syn) == "table" and syn.queue_on_teleport)
