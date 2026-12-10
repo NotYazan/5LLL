@@ -1,5 +1,5 @@
 -- Blox Fruits: light fruit scan + optional markers. No imports from other Commands folders.
-local FRUITS_VERSION = 25
+local FRUITS_VERSION = 26
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/1d01b44/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -10,7 +10,6 @@ return function(ctx)
     local CollectionService = game:GetService("CollectionService")
     local HttpService = game:GetService("HttpService")
     local TeleportService = game:GetService("TeleportService")
-    local RunService = game:GetService("RunService")
     local LocalPlayer = Players.LocalPlayer
 
     local SCAN_SECONDS = 10
@@ -20,20 +19,15 @@ return function(ctx)
     local ESP_FOLDER = "5LLL-FruitsEsp"
     local TAG = "5LLLFruitEspMark"
 
-    local FLY_SPEED = 165
-    local FLY_STEP_WAIT = 0.1
-    local FLY_MAX_STEP = 22
     local FLY_FIND_EVERY = 1.2
     local FLY_ARRIVE = 7
-    local FLY_STUCK_STEPS = 25
-    local FLY_MIN_CRUISE_Y = 14
 
     local loopToken = 0
     local flyToken = 0
     local flyEnabled = false
     local flyConn = nil
-    local flyStabilizeConn = nil
-    local flyCruiseY = nil
+    local flyActiveRelease = nil
+    local FlyMove
     local statusParagraph
     local lastCount = -1
     local scanEnabled = false
@@ -421,32 +415,24 @@ return function(ctx)
         return char and char:FindFirstChild("HumanoidRootPart")
     end
 
-    local function setFlyNoclip(on)
-        local char = LocalPlayer.Character
-        if not char then
-            return
+    local function ensureFlyMove()
+        if FlyMove and type(FlyMove.MoveTo) == "function" then
+            return FlyMove
         end
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = not on
-                if on then
-                    part.AssemblyLinearVelocity = Vector3.zero
-                    part.AssemblyAngularVelocity = Vector3.zero
-                end
-            end
+        local read = Store.readFile
+        if type(read) ~= "function" then
+            error("[SH3DOW] Store.readFile missing for fly_move")
         end
-    end
-
-    local function setFlyPhysics(on)
-        local char = LocalPlayer.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum.PlatformStand = on == true
-            if on then
-                hum:ChangeState(Enum.HumanoidStateType.Physics)
-            end
+        local src = read("Commands/Fruits/fly_move.lua")
+        local boot = loadstring(src, "@Commands/Fruits/fly_move.lua")
+        if type(boot) ~= "function" then
+            error("[SH3DOW] fly_move.lua invalid")
         end
-        setFlyNoclip(on)
+        FlyMove = boot()
+        if type(FlyMove) ~= "table" or type(FlyMove.MoveTo) ~= "function" then
+            error("[SH3DOW] fly_move.MoveTo missing")
+        end
+        return FlyMove
     end
 
     local function disconnectFlyConn()
@@ -458,45 +444,11 @@ return function(ctx)
         end
     end
 
-    local function disconnectFlyStabilize()
-        if flyStabilizeConn then
-            pcall(function()
-                flyStabilizeConn:Disconnect()
-            end)
-            flyStabilizeConn = nil
+    local function releaseFlyHold()
+        if flyActiveRelease then
+            pcall(flyActiveRelease)
+            flyActiveRelease = nil
         end
-    end
-
-    local function holdFlyAltitude(hrp, cruiseY)
-        if not hrp or type(cruiseY) ~= "number" then
-            return
-        end
-        setFlyNoclip(true)
-        local p = hrp.Position
-        if math.abs(p.Y - cruiseY) > 0.02 then
-            hrp.CFrame = hrp.CFrame + Vector3.new(0, cruiseY - p.Y, 0)
-        end
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
-    end
-
-    local function startFlyStabilize(token)
-        disconnectFlyStabilize()
-        flyStabilizeConn = RunService.Heartbeat:Connect(function()
-            if token ~= flyToken or not flyEnabled then
-                return
-            end
-            local char = LocalPlayer.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum and not hum.PlatformStand then
-                hum.PlatformStand = true
-            end
-            local cruiseY = flyCruiseY
-            local hrp = rootPart()
-            if hrp and cruiseY then
-                holdFlyAltitude(hrp, cruiseY)
-            end
-        end)
     end
 
     local function findNearestFruitFast()
@@ -541,68 +493,24 @@ return function(ctx)
     stopFly = function()
         flyToken += 1
         disconnectFlyConn()
-        disconnectFlyStabilize()
-        flyCruiseY = nil
-        setFlyPhysics(false)
-    end
-
-    local function flyStepToward(worldPos)
-        local hrp = rootPart()
-        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if not hrp or not hum then
-            return false, 0
-        end
-        local cruiseY = flyCruiseY or hrp.Position.Y
-        setFlyNoclip(true)
-        local p = hrp.Position
-        local flatDelta = Vector3.new(worldPos.X - p.X, 0, worldPos.Z - p.Z)
-        local hDist = flatDelta.Magnitude
-        if hDist <= FLY_ARRIVE or hDist < 0.05 then
-            holdFlyAltitude(hrp, cruiseY)
-            return true, hDist
-        end
-        local move = math.min(hDist, FLY_MAX_STEP, FLY_SPEED * FLY_STEP_WAIT)
-        local dir = flatDelta.Unit
-        local nextPos = Vector3.new(p.X + dir.X * move, cruiseY, p.Z + dir.Z * move)
-        hrp.CFrame = CFrame.new(nextPos, nextPos + dir)
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
-        return false, hDist
+        releaseFlyHold()
     end
 
     startFlyWorker = function()
         stopFly()
+        local move = ensureFlyMove()
         local token = flyToken
-        local char = LocalPlayer.Character
-        if char then
-            flyConn = char.DescendantAdded:Connect(function(inst)
-                if flyEnabled and token == flyToken and inst:IsA("BasePart") then
-                    inst.CanCollide = false
-                end
-            end)
-        end
         task.spawn(function()
-            setFlyPhysics(true)
-            local hrpStart = rootPart()
-            flyCruiseY = hrpStart and math.max(hrpStart.Position.Y, FLY_MIN_CRUISE_Y) or FLY_MIN_CRUISE_Y
-            startFlyStabilize(token)
             local targetObject
             local targetPart
             local nextFind = 0
-            local stuckSteps = 0
-            local lastPos
             while token == flyToken and flyEnabled do
-                local hrp = rootPart()
-                if not hrp then
+                if not rootPart() then
                     task.wait(0.3)
-                else
-
-                if os.clock() >= nextFind or not targetObject or not targetObject.Parent then
+                elseif os.clock() >= nextFind or not targetObject or not targetObject.Parent then
                     targetObject, _ = findNearestFruitFast()
                     targetPart = targetObject and fruitPart(targetObject) or nil
                     nextFind = os.clock() + FLY_FIND_EVERY
-                    stuckSteps = 0
-                    lastPos = hrp.Position
                     if not targetPart then
                         setStatus3("Fly", "No fruit", "Retry…")
                         task.wait(0.5)
@@ -614,43 +522,43 @@ return function(ctx)
                         end
                         setStatus3("Fly", short, hopStatusWord())
                     end
-                end
-
-                if targetPart and targetPart.Parent then
-                    local goal = targetPart.Position
-                    local arrived, dist = flyStepToward(goal)
+                elseif targetPart and targetPart.Parent then
+                    local part = targetPart
+                    local label = targetObject.Name or "fruit"
+                    local keepGoing = function()
+                        return token == flyToken and flyEnabled and part.Parent ~= nil
+                    end
+                    releaseFlyHold()
+                    local arrived, release, reason = move.MoveTo(part, keepGoing, {
+                        Label = label,
+                        Arrive = FLY_ARRIVE,
+                        Speed = move.FlySpeed,
+                    })
+                    if release then
+                        flyActiveRelease = release
+                    end
                     if arrived then
                         toast("Fly", "Arrived at fruit", "Success")
+                        releaseFlyHold()
                         targetObject = nil
                         targetPart = nil
-                        task.wait(0.4)
+                        task.wait(0.35)
+                    elseif reason ~= "cancelled" then
+                        releaseFlyHold()
+                        targetObject = nil
+                        targetPart = nil
+                        setStatus3("Fly", "Retry", hopStatusWord())
+                        task.wait(0.25)
                     else
-                        if lastPos and (hrp.Position - lastPos).Magnitude < 0.35 then
-                            stuckSteps += 1
-                            if stuckSteps >= FLY_STUCK_STEPS then
-                                targetObject = nil
-                                targetPart = nil
-                                stuckSteps = 0
-                                setStatus3("Fly", "Stuck", "Retarget")
-                            end
-                        else
-                            stuckSteps = 0
-                        end
-                        lastPos = hrp.Position
+                        releaseFlyHold()
                     end
-                    task.wait(FLY_STEP_WAIT)
                 else
                     targetObject = nil
                     targetPart = nil
-                    holdFlyAltitude(hrp, flyCruiseY)
-                    task.wait(0.15)
-                end
+                    task.wait(0.2)
                 end
             end
-            disconnectFlyConn()
-            disconnectFlyStabilize()
-            flyCruiseY = nil
-            setFlyPhysics(false)
+            releaseFlyHold()
         end)
     end
 
