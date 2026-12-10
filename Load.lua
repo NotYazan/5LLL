@@ -1,6 +1,6 @@
 -- One loader per session. Re-run = full shutdown + fresh load (see Store.ShutdownAll in Main).
 local _sha = "73d813c"
-local _mainVer = 61
+local _mainVer = 62
 local _buildId = _mainVer .. ":" .. _sha
 local env = _G
 if type(getgenv) == "function" then
@@ -10,6 +10,8 @@ local store = env.SH3DOW or {}
 env.SH3DOW = store
 env.SH3DOW_LOADER_SHA = _sha
 env.SH3DOW_BOOT_TOKEN = (env.SH3DOW_BOOT_TOKEN or 0) + 1
+
+warn("[SH3DOW] Load pin " .. _sha .. " (Main v" .. _mainVer .. ")")
 
 local function waitForBoot(maxSec)
     local deadline = os.clock() + maxSec

@@ -1,5 +1,5 @@
 -- Blox Fruits: scan + Oasis-style fruit ESP box (no icons). No imports from other Commands folders.
-local FRUITS_VERSION = 42
+local FRUITS_VERSION = 43
 local DEFAULT_BOOTSTRAP = "https://raw.githubusercontent.com/NotYazan/5LLL/73d813c/Main.lua"
 return function(ctx)
     local Window = ctx.Window
@@ -273,11 +273,14 @@ return function(ctx)
             if holder then
                 for _, child in ipairs(holder:GetChildren()) do
                     if child:IsA("Tool") then
-                        if
-                            child:FindFirstChild("Fruit")
-                            or child.ToolTip == "Blox Fruit"
-                            or string.find(string.lower(child.Name), "fruit", 1, true)
-                        then
+                        local bf = child.ToolTip == "Blox Fruit"
+                            or (
+                                child:FindFirstChild("Fruit")
+                                and type(child.Name) == "string"
+                                and string.find(child.Name, "-", 1, true)
+                                and child.Name ~= "Tool-Tool"
+                            )
+                        if bf then
                             set[child] = true
                         end
                     end
@@ -362,7 +365,7 @@ return function(ctx)
         if a and b and a == b then
             t = a
         end
-        if t == "" then
+        if t == "" or t == "Tool" or t == "Combat" then
             return nil
         end
         return t
@@ -493,9 +496,6 @@ return function(ctx)
         if code then
             return name or canonFruitName(code) or code, code
         end
-        if tool and tool:FindFirstChild("Fruit") and type(tool.Name) == "string" and tool.Name ~= "" then
-            return name or "Fruit", tool.Name
-        end
         return nil, nil
     end
 
@@ -511,13 +511,20 @@ return function(ctx)
         if not tool or not tool:IsA("Tool") then
             return false
         end
-        if tool:FindFirstChild("Fruit") then
+        if tool.Name == "Tool" or tool.Name == "Combat" then
+            return tool.ToolTip == "Blox Fruit"
+        end
+        if tool.ToolTip == "Blox Fruit" then
             return true
         end
-        if string.find(string.lower(tool.Name), "fruit", 1, true) then
+        local inner = tool:FindFirstChild("Fruit")
+        if not inner then
+            return false
+        end
+        if fruitToolName(tool) then
             return true
         end
-        return fruitToolName(tool) ~= nil
+        return type(tool.Name) == "string" and string.find(tool.Name, "-", 1, true) ~= nil
     end
 
     local function storeFruitTool(tool)
@@ -530,6 +537,9 @@ return function(ctx)
             return false, "unknown"
         end
         name = name or canonFruitName(code) or code
+        if name == "Tool" or code == "Tool-Tool" then
+            return false, "not_fruit"
+        end
         if bagHasFruit(name, code) then
             skipTitles[name] = true
             fruitLog("store", "precheck owned name=" .. name)

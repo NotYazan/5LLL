@@ -1,5 +1,5 @@
 -- SH3DOW shell: OasisUI window only, then Commands/init.lua loads all features.
-local MAIN_VERSION = 61
+local MAIN_VERSION = 62
 local EMBEDDED_RELEASE_SHA = "73d813c"
 
 local OASIS_LIB =
@@ -26,7 +26,7 @@ Store.CachedMainVersion = MAIN_VERSION
 Store.ReleaseSha = RELEASE_SHA
 Store.BootstrapUrl = BOOTSTRAP_URL
 Store.LoaderUrl = LOADER_URL
-Store.MinFruitsVersion = 42
+Store.MinFruitsVersion = 43
 Store.Unloaders = Store.Unloaders or {}
 
 function Store.RegisterUnload(name, fn)
@@ -103,7 +103,6 @@ end
 Store._BootToken = bootToken
 
 local function buildTeleportQueueSource()
-    local url = LOADER_URL:gsub("\\", "\\\\"):gsub('"', '\\"')
     return string.format(
         [[
 local _E = _G
@@ -116,13 +115,15 @@ if type(_S) == "table" and _S._BootInProgress == true then
     return
 end
 _E.SH3DOW_LOADER_SHA = "%s"
+local _pin = "%s"
+local _url = "https://raw.githubusercontent.com/NotYazan/5LLL/" .. _pin .. "/Load.lua?_=" .. os.time()
 pcall(function()
-    loadstring(game:HttpGet("%s?_=" .. os.time()))()
+    loadstring(game:HttpGet(_url))()
 end)
 ]],
         BUILD_ID,
         RELEASE_SHA,
-        url
+        RELEASE_SHA
     )
 end
 
@@ -161,7 +162,13 @@ end
 
 if type(loaderSha) ~= "string" or loaderSha ~= RELEASE_SHA then
     warn(
-        "[SH3DOW] Use Load.lua (sets SH3DOW_LOADER_SHA). Short loaders mix cached Main with old modules."
+        "[SH3DOW] STALE LOADER: pin "
+            .. tostring(loaderSha)
+            .. " but this Main is "
+            .. RELEASE_SHA
+            .. " (v"
+            .. MAIN_VERSION
+            .. "). Delete the ~110-char script; use only Load.lua from GitHub."
     )
 end
 
