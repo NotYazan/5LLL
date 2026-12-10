@@ -25,105 +25,102 @@ end
 
 local OasisUI = loadstring(game:HttpGet(OASIS_LIB), "@OasisUI")()
 if type(OasisUI) ~= "table" or type(OasisUI.CreateWindow) ~= "function" then
-    error("[SH3DOW] فشل تحميل الواجهة")
+    error("[SH3DOW] Failed to load UI")
 end
 
 local Window = OasisUI:CreateWindow({
-    Title = "شادو",
+    Title = "SH3DOW",
     Subtitle = "sh3dow.store",
     Icon = "ghost",
     Folder = "SH3DOW",
-    Tags = { "شادو", "discord.gg/005" },
+    Tags = { "SH3DOW", "discord.gg/005" },
     Theme = "Midnight",
     ToggleKey = Enum.KeyCode.Insert,
     Settings = false,
     Search = false,
     CloseAction = "Hide",
     User = {
-        Name = "شادو",
+        Name = "Sh3dow",
         Subtitle = "discord.gg/005",
         Avatar = LOGO,
         Callback = function()
             copy(DISCORD)
-            notify("ديسكورد", "تم نسخ الرابط: discord.gg/005", "Success")
+            notify("Discord", "Copied discord.gg/005", "Success")
         end,
     },
 })
 
--- الرئيسية
-local homeTab = Window:Tab({ Title = "الرئيسية", Icon = "house" })
-local welcome = homeTab:Section({ Title = "مرحباً", Side = "Left" })
+local homeTab = Window:Tab({ Title = "Home", Icon = "house" })
+local welcome = homeTab:Section({ Title = "Welcome", Side = "Left" })
 welcome:Paragraph({
-    Title = "شادو — SH3DOW",
-    Content = "مرحباً بك في منيو شادو.\n\n"
-        .. "• افتح المنيو واغلقه بزر Insert\n"
-        .. "• الديسكورد: discord.gg/005\n"
-        .. "• الموقع: sh3dow.store",
+    Title = "SH3DOW",
+    Content = "Welcome to the SH3DOW menu.\n\n"
+        .. "• Press Insert to show or hide the menu\n"
+        .. "• Discord: discord.gg/005\n"
+        .. "• Website: sh3dow.store",
     Icon = "info",
 })
 
 welcome:Label({
-    Text = "اختصار المنيو",
+    Text = "Menu key",
     Value = "Insert",
 })
 
--- الروابط
-local linksTab = Window:Tab({ Title = "الروابط", Icon = "link" })
-local links = linksTab:Section({ Title = "تواصل معنا", Side = "Left" })
+local linksTab = Window:Tab({ Title = "Links", Icon = "link" })
+local links = linksTab:Section({ Title = "Community", Side = "Left" })
 links:Button({
-    Title = "نسخ ديسكورد",
+    Title = "Copy Discord",
     Icon = "message-circle",
     Callback = function()
         if copy(DISCORD) then
-            notify("تم النسخ", "discord.gg/005", "Success")
+            notify("Copied", "discord.gg/005", "Success")
         else
-            notify("تنبيه", "المُنفّذ لا يدعم النسخ للحافظة", "Warning")
+            notify("Notice", "Clipboard is not supported in this executor", "Warning")
         end
     end,
 })
 links:Button({
-    Title = "نسخ الموقع",
+    Title = "Copy Website",
     Icon = "globe",
     Callback = function()
         if copy(WEBSITE) then
-            notify("تم النسخ", "sh3dow.store", "Success")
+            notify("Copied", "sh3dow.store", "Success")
         else
-            notify("تنبيه", "المُنفّذ لا يدعم النسخ للحافظة", "Warning")
+            notify("Notice", "Clipboard is not supported in this executor", "Warning")
         end
     end,
 })
 
 links:Paragraph({
-    Title = "روابط مباشرة",
-    Content = "Discord: discord.gg/005\nالموقع: https://sh3dow.store/",
+    Title = "Direct links",
+    Content = "Discord: discord.gg/005\nWebsite: https://sh3dow.store/",
     Icon = "external-link",
 })
 
--- الإعدادات (عربي بدل تبويب OasisUI الإنجليزي)
-local settingsTab = Window:Tab({ Title = "الإعدادات", Icon = "settings" })
-local appearance = settingsTab:Section({ Title = "المظهر", Side = "Left" })
+local settingsTab = Window:Tab({ Title = "Settings", Icon = "settings" })
+local appearance = settingsTab:Section({ Title = "Appearance", Side = "Left" })
 appearance:Dropdown({
-    Title = "سمة الألوان",
+    Title = "Color theme",
     Values = {
-        { Title = "منتصف الليل", Value = "Midnight" },
-        { Title = "ياقوت أزرق", Value = "Sapphire" },
-        { Title = "سبج", Value = "Obsidian" },
-        { Title = "محيط", Value = "Ocean" },
-        { Title = "زمرد", Value = "Emerald" },
-        { Title = "كهرمان", Value = "Amber" },
-        { Title = "قرمزي", Value = "Crimson" },
-        { Title = "وردي", Value = "Rose" },
-        { Title = "ورقي", Value = "Paper" },
+        { Title = "Midnight", Value = "Midnight" },
+        { Title = "Sapphire", Value = "Sapphire" },
+        { Title = "Obsidian", Value = "Obsidian" },
+        { Title = "Ocean", Value = "Ocean" },
+        { Title = "Emerald", Value = "Emerald" },
+        { Title = "Amber", Value = "Amber" },
+        { Title = "Crimson", Value = "Crimson" },
+        { Title = "Rose", Value = "Rose" },
+        { Title = "Paper", Value = "Paper" },
     },
     Default = "Midnight",
     Callback = function(name)
         OasisUI:SetTheme(name)
-        notify("المظهر", "تم تطبيق السمة", "Success")
+        notify("Appearance", "Theme applied", "Success")
     end,
 })
 
 appearance:Slider({
-    Title = "حجم الواجهة",
+    Title = "UI scale",
     Min = 50,
     Max = 200,
     Suffix = "%",
@@ -135,15 +132,15 @@ appearance:Slider({
     end,
 })
 
-local system = settingsTab:Section({ Title = "النظام", Side = "Right" })
+local system = settingsTab:Section({ Title = "System", Side = "Right" })
 system:Paragraph({
-    Title = "مفتاح المنيو",
-    Content = "استخدم زر Insert لإظهار المنيو أو إخفائه.",
+    Title = "Menu key",
+    Content = "Use Insert to toggle the menu.",
     Icon = "keyboard",
 })
 
 system:Button({
-    Title = "إخفاء المنيو",
+    Title = "Hide menu",
     Icon = "eye-off",
     Style = "Secondary",
     Callback = function()
@@ -152,7 +149,7 @@ system:Button({
 })
 
 system:Button({
-    Title = "إغلاق السكربت",
+    Title = "Unload script",
     Icon = "power",
     Style = "Danger",
     Callback = function()
